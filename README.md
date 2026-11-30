@@ -106,9 +106,9 @@ Uppercase is invalid. Do not mix `general` with codes.
 
 **Matching.** A project in `ch-zh` matches `general`, `ch` and `ch-zh`, but not `ch-be`. The project stores its code on `Project.jurisdiction` (often from the parcel / ÖREB canton).
 
-**Where it applies.** Workflow, Attribute, Model, Document, UsageScenario (as before), plus ProjectGoalLevel (e.g. Minergie `ch`, DGNB `de`), RoomTypeConfiguration (national min sizes), Component (module sizes), ValueSet (explicit set wins over the attribute's jurisdiction), SolutionOption parameter sets, and Rule (when present).
+**Where it applies.** Workflow, Attribute, Model, Document, UsageScenario (as before), plus ProjectGoalLevel (e.g. Minergie `ch`, DGNB `de`), RoomTypeConfiguration (national min sizes), Component (module sizes), ValueSet (explicit set wins over the attribute's jurisdiction), SolutionOption parameter sets, Requirement and Regulation (when present).
 
-**Editions.** `edition`, `valid_from` and `valid_until` on ValueSet, RoomTypeConfiguration, Component (and Rule) pin the norm edition. A solution may set `check_date` in `check.yaml` (default today); matching uses jurisdiction and that date. Two configurations of the same room type must not share the same jurisdiction with overlapping validity.
+**Editions.** `edition`, `valid_from` and `valid_until` on ValueSet, RoomTypeConfiguration, Component, Requirement and Regulation pin the norm edition. A solution may set `check_date` in `check.yaml` (default today); matching uses jurisdiction and that date. Two configurations of the same room type must not share the same jurisdiction with overlapping validity.
 
 **Solution-box parameters.** Each option lists `{jurisdiction, values}` sets. Generators take the most specific match (`ch-zh` before `ch` before `general`). A parameter key used in one set must exist in the `general` set or in every country set of that option.
 
@@ -136,14 +136,19 @@ Element catalog membership is `needed_in_domain`. IDP assignment lives on the El
 
 For ordering, only the domain is relevant. In the project, the actual model or document matters — that is what is delivered and named.
 
-### Rules (conditional requirements → SHACL)
+### Requirements (→ SHACL)
 
-`Rule` records express context-dependent requirements that fixed room configurations cannot: e.g. fire rating of a wall depends on building height and the rooms it separates.
+A `Requirement` states "this must be true", aligned 1:1 with `pbs:Requirement` in the [pragmatic BIM data contract](https://schema.pragmaticbim.ch/). An unconditional requirement states its `target` directly (walls carry FireRating). A conditional one adds `when` and/or `cases` (if load-bearing next to a stairwell and medium height, FireRating is REI 60). There is no separate Rule class. Requirements are distinct from Element attributes (information requirements delivered in IDS) and do not drive room generation (RoomType stays the room recipe). One file per requirement under `requirements/`.
 
-- **YAML** holds metadata, `uses`, `applies_to` (element), shared `when` conditions, and `cases` with `requires` values. Norm citations sit in `source` (`norm`, `clause`, `edition`); top-level `edition` / `valid_from` / `valid_until` pin the edition for matching.
+- **Kind and status.** `requirement_kind` names the `pbs:*Requirement` subclass (`performance`, `spatial`, `identification`, `material`, `regulatory`, `brief`, `deliverable`, `schedule`, `cost`). `requirement_status` is `draft`, `reviewed` (prose only, not yet formalized) or `checkable` (has a `target`, `cases`, `pattern` or `shacl`). `severity` is `violation` or `warning`.
+- **`source`** gives provenance: `kind` (`norm`, `goal`, `owner`, `project`, `default`), and for norms a `regulation` (a `Regulation` record under `regulations/`), `clause` and `edition`. Top-level `edition` / `valid_from` / `valid_until` pin the edition for matching.
+- **`subject`** names what is constrained: `elements`, `room_types`, `equipment_functions`, or an explicit `scope`.
+- **`when`** holds conditions shared by all cases: project drivers (`project_goal_levels`, `scenario_options`) and model conditions (`building_height_category`, `fire_protection_concept`, `adjacent_room_types`, `separates_units`, element `attributes`, …). Omit it for unconditional requirements.
+- **`target`** is a typed payload mirroring the `pbs:*Requirement` slots: `requirement_property_key` (+ optional IFC `attribute`), `target_operator`, `target_value`, `target_unit`, or spatial, material, regulatory, brief, deliverable, schedule and cost fields. **`cases`** are `when` + `target` branches (e.g. one per `building_height_category`).
 - **Patterns** under `shacl/patterns/` are parameterised templates (`adjacent-space-attribute`, `separating-units`, …). `scripts/generate_shacl.py` writes plain W3C SHACL to `shacl/generated/*.ttl`.
 - **Escape hatch:** set `shacl` to a hand-written `.ttl` and omit `pattern`.
 - **`DerivedValue`** documents how condition inputs such as `building_height_category` are computed from the model (e.g. Height thresholds 11 m / 30 m).
+- **Legacy.** `ProjectGoalLevel.performance_targets`, `PerformanceTarget` and `Attribute.verified_by` are deprecated; use a Requirement with `when.project_goal_levels` instead.
 
 ```bash
 python scripts/generate_shacl.py
@@ -213,9 +218,9 @@ Open: zone and system kinds are placeholder enums until Elementplan has zone and
 - `scripts/check_solution.py`: checks a solution project folder
 - `examples/solution-dimensions/`: solution-box catalog rows
 - `examples/solutions/`: shared `site/` plus per-solution folders
-- `examples/rules/`, `examples/derived-values/`: conditional requirements and derived condition values
+- `examples/requirements/`, `examples/regulations/`, `examples/derived-values/`: requirements, the norms they cite, and derived condition values
 - `shacl/patterns/`, `shacl/generated/`: SHACL templates and compiled shapes
-- `scripts/generate_shacl.py`: compiles rule YAML to SHACL Turtle
+- `scripts/generate_shacl.py`: compiles requirement YAML to SHACL Turtle
 - `schema/ifc/`: generated IFC vocabulary modules used alongside the schema
 - `examples/`: sample usage scenarios and a unified room/container type graph with explicit configurations (Wohnen, Flughafen), project goals, workflows, elements, values, domains, models, documents, phases, and product sheets
 - `examples/`: sample uses, usage scenarios and a unified room/container type graph with explicit configurations (Wohnen, Flughafen), project goals, workflows, elements, values, domains, models, documents, and phases

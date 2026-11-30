@@ -2,6 +2,7 @@ id: https://pragmaticbim.ch/id/
 name: elementplan
 prefixes:
   pragmaticbim: https://pragmaticbim.ch/id/
+  pbs: https://schema.pragmaticbim.ch/
 default_prefix: pragmaticbim
 default_range: string
 
@@ -125,14 +126,8 @@ enums:
       units: {}
       spaces: {}
 
-  RuleKindEnum:
-    description: Whether a rule checks a model or a process deliverable.
-    permissible_values:
-      model: {}
-      process: {}
-
-  RuleSeverityEnum:
-    description: How a failed rule is reported.
+  RequirementSeverityEnum:
+    description: How a failed requirement is reported.
     permissible_values:
       violation: {}
       warning: {}
@@ -147,7 +142,7 @@ enums:
       high_rise: {}
 
   FireProtectionConceptEnum:
-    description: Fire-protection concept named in a rule condition.
+    description: Fire-protection concept named in a requirement condition.
     permissible_values:
       structural: {}
       sprinkler: {}
@@ -323,19 +318,98 @@ enums:
       mechanical_ventilation: {}
 
   RequirementKindEnum:
-    description: Kind of requirement an attribute expresses.
+    description: >-
+      Discriminator for a Requirement (and legacy Attribute.requirement_kind),
+      aligned 1:1 with the concrete subclasses of pbs:Requirement in the
+      Pragmatic BIM Data Contract.
     permissible_values:
-      performance: {}
-      identification: {}
-      material: {}
+      performance:
+        meaning: pbs:PerformanceRequirement
+      spatial:
+        meaning: pbs:SpatialRequirement
+      identification:
+        meaning: pbs:IdentificationRequirement
+      material:
+        meaning: pbs:MaterialRequirement
+      regulatory:
+        meaning: pbs:RegulatoryRequirement
+      brief:
+        meaning: pbs:BriefRequirement
+      deliverable:
+        meaning: pbs:DeliverableRequirement
+      schedule:
+        meaning: pbs:ScheduleRequirement
+      cost:
+        meaning: pbs:CostRequirement
 
   TargetOperatorEnum:
-    description: How a performance target compares with the delivered value.
+    description: >-
+      How a target compares with the delivered value, aligned with
+      pbs:RequirementTargetOperator.
     permissible_values:
-      equals: {}
-      minimum: {}
-      maximum: {}
-      range: {}
+      equals:
+        meaning: pbs:requirement_target_operator_equals
+      minimum:
+        meaning: pbs:requirement_target_operator_minimum
+      maximum:
+        meaning: pbs:requirement_target_operator_maximum
+      range:
+        meaning: pbs:requirement_target_operator_range
+
+  RequirementStatusEnum:
+    description: Authoring and verification readiness of a Requirement.
+    permissible_values:
+      draft:
+        description: Newly authored or extracted; not yet reviewed.
+      reviewed:
+        description: Domain-reviewed human requirement; not yet formalized for automated checking.
+      checkable:
+        description: Formalized with a structured target, pattern, or SHACL shape for automated checking.
+
+  RequirementSourceKindEnum:
+    description: Provenance category of a Requirement.
+    permissible_values:
+      norm:
+        description: Building code, law, or technical standard (cite regulation and clause).
+      goal:
+        description: Project goal or certification standard (e.g. Minergie, SNBS).
+      owner:
+        description: Building owner or portfolio standard.
+      project:
+        description: Project-specific brief decision or override.
+      default:
+        description: Planning default or best-practice baseline.
+
+  RequirementScopeEnum:
+    description: Granularity a Requirement applies at when not implied by elements or room_types.
+    permissible_values:
+      project: {}
+      building: {}
+      unit: {}
+      space: {}
+      element: {}
+
+  SpatialAdjacencyKindEnum:
+    description: >-
+      Adjacency semantics for spatial requirements, aligned 1:1 with
+      pbs:SpatialAdjacencyKind.
+    permissible_values:
+      adjacent_to:
+        meaning: pbs:spatial_adjacency_adjacent_to
+      not_adjacent_to:
+        meaning: pbs:spatial_adjacency_not_adjacent_to
+      min_clear_distance:
+        meaning: pbs:spatial_adjacency_min_clear_distance
+      max_distance:
+        meaning: pbs:spatial_adjacency_max_distance
+
+  DistanceMeasureEnum:
+    description: How a clear or spacing distance between objects is measured.
+    permissible_values:
+      edge:
+        description: Clear distance between bounding edges.
+      axis:
+        description: Centre-to-centre distance between axes.
 
 slots:
   id:
@@ -668,32 +742,33 @@ slots:
   step:
     range: SolutionStepEnum
     description: Generator step this solution dimension feeds.
-  rules:
+  requirements:
     multivalued: true
-    range: Rule
+    range: Requirement
     inlined_as_list: true
     description: >-
-      Conditional requirements (model or process) compiled to SHACL. One file
-      per rule under rules/.
+      Unconditional and conditional ("when" / "cases") requirements aligned
+      with pbs:Requirement in the Pragmatic BIM Data Contract. One file per
+      requirement under requirements/. Distinct from Element attributes
+      (information requirements delivered via IDS).
+  regulations:
+    multivalued: true
+    range: Regulation
+    inlined_as_list: true
+    description: Norms and directives cited by requirements and picked in project setup.
   derived_values:
     multivalued: true
     range: DerivedValue
     inlined_as_list: true
     description: How derived condition values (e.g. building_height_category) are computed.
-  rule_kind:
-    range: RuleKindEnum
   severity:
-    range: RuleSeverityEnum
+    range: RequirementSeverityEnum
   pattern:
     range: string
     description: SHACL pattern id (e.g. adjacent-space-attribute); omit when shacl is set.
-  applies_to:
-    range: Element
-    inlined: false
-    description: Element the rule constrains.
   shacl:
     range: string
-    description: Path to a hand-written SHACL shape when no pattern fits.
+    description: Path to a hand-written SHACL shape (or inline Turtle) when no pattern or structured target fits.
   allows_multiple:
     range: boolean
     description: >-
@@ -753,11 +828,11 @@ slots:
     multivalued: true
     range: PerformanceTarget
     inlined_as_list: true
+    deprecated: Use Requirement with when.project_goal_levels instead.
     description: >-
-      Target attributes this goal level activates on elements, with the
-      default target value. Choosing the level presets each value; the
-      project may tighten it. A target without value is activated and set
-      in the project.
+      Legacy. Target attributes this goal level activates on elements, with the
+      default target value. Superseded by Requirement entries activated via
+      when.project_goal_levels.
   sizes:
     multivalued: true
     range: OptionSize
@@ -999,16 +1074,25 @@ slots:
   performance_property_key:
     range: string
     description: >-
-      Key of the performance property this attribute sets a target for
-      (e.g. pbs:thermal_property_u_value).
+      Canonical Pragmatic BIM Data Contract property key that this IFC
+      attribute maps to (e.g. pbs:thermal_property_u_value or u_value). Acts
+      as the schema bridge between Element attributes and pbs:Requirement /
+      pbs:PerformanceProperty.
   requirement_kind:
     range: RequirementKindEnum
   target_operator:
     range: TargetOperatorEnum
+    description: >-
+      Comparison operator for a Requirement target (equals, minimum, maximum,
+      range). On Element.Attribute, legacy target metadata superseded by
+      Requirement.
   verified_by:
     range: AttributeReference
     inlined: true
-    description: Delivered attribute that proves a performance target.
+    deprecated: Define target vs. verified properties via Requirement and performance_property_key instead.
+    description: >-
+      Legacy. Delivered attribute that proves a performance target on the same
+      element. Superseded by Requirement.
   product_sheets:
     multivalued: true
     range: ProductSheet
@@ -1143,7 +1227,8 @@ classes:
       - room_types
       - usage_scenarios
       - solution_dimensions
-      - rules
+      - requirements
+      - regulations
       - derived_values
       - workflows
       - valuesets
@@ -1833,22 +1918,54 @@ classes:
       - description
       - size_restrictions
 
-  RuleSource:
-    description: Norm citation for a rule.
+  RequirementSource:
+    description: >-
+      Provenance and citation for a Requirement. Unifies legacy RuleSource,
+      reference rule_source, and fixture-spacing source blocks.
     attributes:
-      norm:
-        range: string
+      kind:
+        range: RequirementSourceKindEnum
         required: true
+      regulation:
+        range: Regulation
+        inlined: false
+        description: Reference to a Regulation catalog entry when kind is norm.
       clause:
         range: string
+        description: Clause, article, or section reference (maps to pbs:clause_ref).
       edition:
         range: string
+        description: Norm or standard edition cited by this source.
+      source_document:
+        range: string
+        description: Human-readable title of the cited document.
+      source_page:
+        range: Any
+        any_of:
+          - range: integer
+          - range: string
+        description: Page number or page range in the source document.
+      source_quote:
+        range: string
+        description: Short citation pointer (never copied licensed norm text).
+      extracted_at:
+        range: date
+      note:
+        range: string
 
-  RuleCondition:
+  RequirementCondition:
     description: >-
-      Shared or per-case conditions for a rule. Attribute matches on the
-      element itself use attributes (e.g. LoadBearing: true).
+      Activation and applicability conditions for a Requirement or one of its
+      cases. Combines project-level drivers (goal levels, scenario options)
+      with model-level conditions (height category, fire concept, adjacency,
+      element attributes).
+    slots:
+      - project_goal_levels
     attributes:
+      scenario_options:
+        range: ScenarioOption
+        multivalued: true
+        inlined: false
       building_height_category:
         range: BuildingHeightCategoryEnum
       fire_protection_concept:
@@ -1869,22 +1986,319 @@ classes:
       attributes:
         range: Any
         description: >-
-          Attribute name to required value on the element itself
-          (e.g. LoadBearing -> true).
+          Attribute name to required value on the subject element itself
+          (e.g. LoadBearing: true).
 
-  RuleCase:
+  RequirementSubject:
     description: >-
-      One case of a rule with additional when conditions and required
-      attribute values.
+      What catalog or model subjects a Requirement constrains. Set one or more
+      of elements, room_types, equipment_functions, or scope.
+    attributes:
+      elements:
+        range: Element
+        multivalued: true
+        inlined: false
+        description: Elements this requirement applies to (replaces applies_to and applies_to_elements).
+      room_types:
+        range: RoomType
+        multivalued: true
+        inlined: false
+        description: Room or container types this requirement applies to.
+      within_room_type:
+        range: RoomType
+        inlined: false
+        description: >-
+          Optional container or unit room type that scopes a room requirement
+          (e.g. a bedroom inside a specific dwelling type).
+      configuration:
+        range: string
+        description: Optional RoomTypeConfiguration (fit-out) id selected for this room requirement.
+      parent_requirement:
+        range: Requirement
+        inlined: false
+        description: Optional parent unit or use requirement in a room programme hierarchy.
+      equipment_functions:
+        range: EquipmentFunctionEnum
+        multivalued: true
+        description: >-
+          Equipment functions constrained by this requirement (e.g. sanitary
+          fixture pairs for spatial spacing requirements).
+      scope:
+        range: RequirementScopeEnum
+        description: Explicit granularity when not implied by elements or room_types.
+
+  RequirementTarget:
+    description: >-
+      Typed target payload of a Requirement, mirroring the slots of the nine
+      concrete pbs:Requirement subclasses in the Pragmatic BIM Data Contract
+      so catalog requirements compile losslessly to pbs:*Requirement nodes.
+    attributes:
+      # Performance / Identification (pbs:PerformanceRequirement, pbs:IdentificationRequirement)
+      requirement_property_key:
+        range: string
+        description: >-
+          Canonical pbs property key (e.g. u_value, resistance_rating,
+          airborne_sound_rating_db) or entity slot name (e.g. is_heated).
+      attribute:
+        range: AttributeReference
+        inlined: true
+        description: Optional IFC attribute / ePset fallback reference.
+      target_operator:
+        range: TargetOperatorEnum
+      target_value:
+        range: Any
+        any_of:
+          - range: string
+          - range: float
+          - range: integer
+          - range: boolean
+          - range: LocalizedText
+          - range: NumericRange
+        description: >-
+          Required value or closed numeric range. Omit when the requirement
+          only activates a target whose value is set per project (e.g. SLS-03).
+      target_unit:
+        range: string
+        description: Unit for numeric targets (e.g. W/m2K, dB, m, min).
+      target_unit_uri:
+        range: uriorcurie
+        description: Optional QUDT or external unit URI.
+      # Spatial (pbs:SpatialRequirement)
+      min_area:
+        range: float
+        minimum_value: 0
+      target_area:
+        range: float
+        minimum_value: 0
+        description: Nominal target net floor area per room or unit in square metres.
+      max_area:
+        range: float
+        minimum_value: 0
+        description: Maximum net floor area per room or unit in square metres.
+      area_tolerance:
+        range: float
+        minimum_value: 0
+        maximum_value: 1
+        description: Fractional tolerance around target_area (e.g. 0.10 for +/-10%).
+      min_height:
+        range: float
+        minimum_value: 0
+      max_height:
+        range: float
+        minimum_value: 0
+      min_width:
+        range: float
+        minimum_value: 0
+      min_length:
+        range: float
+        minimum_value: 0
+      count:
+        range: integer
+        minimum_value: 0
+        description: Required nominal number of rooms or units.
+      min_count:
+        range: integer
+        minimum_value: 0
+      max_count:
+        range: integer
+        minimum_value: 0
+      adjacency_kind:
+        range: SpatialAdjacencyKindEnum
+      related_room_types:
+        range: RoomType
+        multivalued: true
+        inlined: false
+      related_equipment_functions:
+        range: EquipmentFunctionEnum
+        multivalued: true
+      min_clear_distance:
+        range: float
+        minimum_value: 0
+      max_distance:
+        range: float
+        minimum_value: 0
+      measure:
+        range: DistanceMeasureEnum
+      # Material (pbs:MaterialRequirement)
+      material_category:
+        range: string
+      material_specification:
+        range: Any
+        any_of:
+          - range: string
+          - range: LocalizedText
+      substitutes_allowed:
+        range: boolean
+      # Regulatory (pbs:RegulatoryRequirement)
+      norm_uri:
+        range: uriorcurie
+      clause_ref:
+        range: string
+      # Brief (pbs:BriefRequirement)
+      programme_ref:
+        range: uriorcurie
+      statement:
+        range: Any
+        any_of:
+          - range: string
+          - range: LocalizedText
+      # Deliverable (pbs:DeliverableRequirement)
+      deliverable_kind:
+        range: string
+      deliverable_format:
+        range: string
+      acceptance_criteria:
+        range: Any
+        any_of:
+          - range: string
+          - range: LocalizedText
+      # Schedule (pbs:ScheduleRequirement)
+      due_at:
+        range: string
+        description: ISO date/datetime or phase milestone id by which the requirement is due.
+      earliest_start_at:
+        range: string
+      milestone_kind:
+        range: string
+        description: Schedule milestone category (decision, permit, construction_start, move_in, custom).
+      # Cost (pbs:CostRequirement)
+      cost_category:
+        range: string
+      currency:
+        range: string
+      cost_quantity_type:
+        range: string
+      cost_standard:
+        range: string
+        description: Cost breakdown standard (e.g. bkp, ebkp-h).
+      cost_basis:
+        range: string
+        description: Cost index or price base note.
+      accuracy_pct:
+        range: float
+        minimum_value: 0
+        maximum_value: 100
+      reserve_pct:
+        range: float
+        minimum_value: 0
+        maximum_value: 100
+
+  RequirementCase:
+    description: >-
+      One conditional branch of a Requirement (e.g. VKF fire rating per
+      building_height_category).
     attributes:
       when:
-        range: RuleCondition
+        range: RequirementCondition
         inlined: true
-      requires:
-        range: Any
         required: true
-        description: >-
-          Attribute name to required value, e.g. FireRating -> REI 30.
+      target:
+        range: RequirementTarget
+        inlined: true
+        required: true
+
+  Requirement:
+    class_uri: pbs:Requirement
+    description: >-
+      A requirement states "this must be true", aligned 1:1 with
+      pbs:Requirement in the Pragmatic BIM Data Contract. Unconditional
+      requirements omit when and state their target directly (e.g. walls carry
+      FireRating); conditional requirements add when and/or cases (e.g. if
+      load-bearing next to a stairwell and medium height, FireRating is REI 60).
+      Keeps the full checking machinery (when, cases, pattern, shacl) under one
+      entity — there is no separate Rule class. Distinct from Element attributes
+      (information requirements delivered in IDS). Does not drive room
+      generation (RoomType remains the room recipe).
+    slots:
+      - id
+      - code
+      - sort_order
+      - name
+      - description
+      - status
+      - domain
+      - jurisdiction
+      - edition
+      - valid_from
+      - valid_until
+      - uses
+      - requirement_kind
+      - severity
+      - needed_for_workflows
+      - pattern
+      - shacl
+      - comment
+    attributes:
+      requirement_status:
+        range: RequirementStatusEnum
+        ifabsent: string(draft)
+      reviewed_by:
+        range: string
+      reviewed_at:
+        range: date
+      source:
+        range: RequirementSource
+        inlined: true
+        required: true
+      subject:
+        range: RequirementSubject
+        inlined: true
+      when:
+        range: RequirementCondition
+        inlined: true
+        description: Optional activation and model conditions shared by all cases; omit for unconditional requirements.
+      target:
+        range: RequirementTarget
+        inlined: true
+        description: Single typed target payload; omit when using cases or prose-only draft/reviewed status.
+      cases:
+        range: RequirementCase
+        multivalued: true
+        inlined_as_list: true
+        description: Conditional target branches (e.g. by building_height_category).
+      milestone:
+        range: string
+        description: Milestone id by which a deliverable or schedule proof must exist.
+    slot_usage:
+      requirement_kind:
+        required: true
+      severity:
+        required: true
+
+  Regulation:
+    description: >-
+      A norm or directive (SIA, VKF, IFC, …) that requirements cite and that projects
+      can select in the Goals step. Inventory annexes under regulations/ keep
+      extra nested keys the editor does not reshape.
+    slots:
+      - id
+      - code
+      - status
+      - name
+      - jurisdiction
+      - edition
+      - valid_from
+      - valid_until
+    attributes:
+      publisher:
+        range: string
+      access:
+        range: string
+        description: free or licensed
+      url:
+        range: string
+      superseded_by:
+        range: string
+      default_for:
+        range: string
+
+  NumericRange:
+    description: Closed interval; give min, max or both.
+    attributes:
+      min:
+        range: float
+      max:
+        range: float
 
   DerivedValue:
     description: >-
@@ -1905,63 +2319,6 @@ classes:
         range: Any
         description: >-
           Named thresholds, e.g. {low: 11, medium: 30} with high_rise above medium.
-
-  Rule:
-    description: >-
-      Conditional requirement linked to uses and compiled to SHACL. Values live
-      only in the YAML; a small set of patterns covers most logic. Escape hatch:
-      set shacl to a hand-written .ttl and omit pattern. The same pattern can
-      emit a validation shape and a SHACL-AF rule (check and aufinformieren).
-    slots:
-      - id
-      - code
-      - sort_order
-      - name
-      - definition
-      - status
-      - jurisdiction
-      - edition
-      - valid_from
-      - valid_until
-      - rule_kind
-      - pattern
-      - uses
-      - applies_to
-      - severity
-      - needed_for_workflows
-      - shacl
-    attributes:
-      source:
-        range: RuleSource
-        inlined: true
-      when:
-        range: RuleCondition
-        inlined: true
-        description: Conditions shared by all cases.
-      cases:
-        range: RuleCase
-        multivalued: true
-        inlined_as_list: true
-      milestone:
-        range: string
-        description: Process rules only — by when the proof must exist.
-    slot_usage:
-      rule_kind:
-        required: true
-      severity:
-        required: true
-      applies_to:
-        required: true
-    rules:
-      - description: pattern or shacl must be set, not both omitted.
-        preconditions:
-          slot_conditions:
-            pattern:
-              value_presence: ABSENT
-        postconditions:
-          slot_conditions:
-            shacl:
-              required: true
 
   SolutionParameter:
     description: >-
@@ -2206,11 +2563,13 @@ classes:
         description: Unit of the value (e.g. %). Omit for plain counts.
 
   PerformanceTarget:
+    deprecated: Use Requirement with requirement_kind performance and when.project_goal_levels instead.
     description: >-
-      Default value a project goal level sets for one target attribute of an
-      element (requirement_kind performance). element + name (+ pset)
-      identify the attribute like on AttributePreset. value is optional: when
-      omitted, the level activates the target and the project sets the value.
+      Legacy. Default value a project goal level sets for one target attribute
+      of an element (requirement_kind performance). Superseded by Requirement.
+      element + name (+ pset) identify the attribute like on AttributePreset.
+      value is optional: when omitted, the level activates the target and the
+      project sets the value.
     slots:
       - element
       - name

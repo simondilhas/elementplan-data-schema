@@ -38,7 +38,8 @@ FOLDERS = {
     "components": "components",
     "elements": "elements",
     "product_sheets": "products",
-    "rules": "rules",
+    "requirements": "requirements",
+    "regulations": "regulations",
     "workflows": "workflows",
 }
 DEFAULT = ("room_types", "usage_scenarios", "components", "product_sheets")
@@ -78,30 +79,39 @@ def goal_level_errors(project_goals: list[dict], picked_levels: list[str]) -> li
     return errors
 
 
-def rule_reference_errors(dataset: dict) -> list[str]:
-    """Resolve uses, applies_to, adjacent room types and workflows on rules."""
+def requirement_reference_errors(dataset: dict) -> list[str]:
+    """Resolve uses, subjects, adjacent room types, regulations and workflows on requirements."""
     errors: list[str] = []
     use_ids = {r["id"] for r in dataset.get("uses") or []}
     element_ids = {r["id"] for r in dataset.get("elements") or []}
     room_type_ids = {r["id"] for r in dataset.get("room_types") or []}
+    regulation_ids = {r["id"] for r in dataset.get("regulations") or []}
     workflow_ids = {r["id"] for r in dataset.get("workflows") or []}
-    for rule in dataset.get("rules") or []:
-        rid = rule.get("id", "?")
-        for use in rule.get("uses") or []:
+    for requirement in dataset.get("requirements") or []:
+        rid = requirement.get("id", "?")
+        for use in requirement.get("uses") or []:
             if use_ids and use not in use_ids:
                 errors.append(f"{rid}: unknown use {use}")
-        applies = rule.get("applies_to")
-        if applies and element_ids and applies not in element_ids:
-            errors.append(f"{rid}: unknown applies_to {applies}")
-        when = rule.get("when") or {}
+        subject = requirement.get("subject") or {}
+        for element in subject.get("elements") or []:
+            if element_ids and element not in element_ids:
+                errors.append(f"{rid}: unknown subject element {element}")
+        for rt in subject.get("room_types") or []:
+            if room_type_ids and rt not in room_type_ids:
+                errors.append(f"{rid}: unknown subject room_type {rt}")
+        when = requirement.get("when") or {}
         for rt in when.get("adjacent_room_types") or []:
             if room_type_ids and rt not in room_type_ids:
                 errors.append(f"{rid}: unknown adjacent_room_type {rt}")
-        for wf in rule.get("needed_for_workflows") or []:
+        regulation = (requirement.get("source") or {}).get("regulation")
+        if regulation and regulation_ids and regulation not in regulation_ids:
+            errors.append(f"{rid}: unknown regulation {regulation}")
+        for wf in requirement.get("needed_for_workflows") or []:
             if workflow_ids and wf not in workflow_ids:
                 errors.append(f"{rid}: unknown workflow {wf}")
-        if not rule.get("pattern") and not rule.get("shacl"):
-            errors.append(f"{rid}: set pattern or shacl")
+        checkable = any(requirement.get(key) for key in ("target", "cases", "pattern", "shacl"))
+        if requirement.get("requirement_status") == "checkable" and not checkable:
+            errors.append(f"{rid}: checkable needs target, cases, pattern or shacl")
     return errors
 
 
@@ -111,10 +121,10 @@ def main(argv: list[str]) -> int:
         return 2
     reference = Path(argv[0])
     collections = tuple(argv[1:]) or DEFAULT
-    # Rules resolve against uses / elements / room_types / workflows when present.
+    # Requirements resolve against uses / elements / room_types / regulations / workflows when present.
     needed = set(collections)
-    if "rules" in needed:
-        needed.update(("uses", "elements", "room_types", "workflows"))
+    if "requirements" in needed:
+        needed.update(("uses", "elements", "room_types", "regulations", "workflows"))
     schema = json.loads(JsonSchemaGenerator(str(SCHEMA), not_closed=False, top_class="ElementplanDataset").serialize())
     validator = jsonschema.validators.validator_for(schema)(schema)
     dataset = load_dataset(reference, tuple(sorted(needed)))
@@ -131,9 +141,9 @@ def main(argv: list[str]) -> int:
     extra = container_use_errors(dataset.get("room_types", []))
     for message in extra:
         print(f"room_types: {message}")
-    if "rules" in collections:
-        for message in rule_reference_errors(dataset):
-            print(f"rules: {message}")
+    if "requirements" in collections:
+        for message in requirement_reference_errors(dataset):
+            print(f"requirements: {message}")
             extra.append(message)
     print()
     for slot in collections:

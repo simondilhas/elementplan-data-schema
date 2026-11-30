@@ -1,11 +1,11 @@
-"""Compile rule YAML to plain W3C SHACL Turtle via pattern templates.
+"""Compile requirement YAML to plain W3C SHACL Turtle via pattern templates.
 
     python scripts/generate_shacl.py
-    python scripts/generate_shacl.py examples/rules/fr-wh-01-tragende-treppenhauswaende.yaml
+    python scripts/generate_shacl.py examples/requirements/fr-wh-01-tragende-treppenhauswaende.yaml
 
-Writes shacl/generated/<slug>.ttl for every rule that names a pattern. Rules
-with a hand-written shacl path are copied as-is when the path exists under
-shacl/.
+Writes shacl/generated/<slug>.ttl for every requirement that names a pattern.
+Requirements with a hand-written shacl path are copied as-is when the path
+exists under shacl/.
 """
 
 from __future__ import annotations
@@ -18,13 +18,13 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 ROOT = Path(__file__).resolve().parent.parent
-RULES = ROOT / "examples" / "rules"
+REQUIREMENTS = ROOT / "examples" / "requirements"
 PATTERNS = ROOT / "shacl" / "patterns"
 OUT = ROOT / "shacl" / "generated"
 
 
-def slug(rule_id: str) -> str:
-    return rule_id.rsplit("/", 1)[-1]
+def slug(requirement_id: str) -> str:
+    return requirement_id.rsplit("/", 1)[-1]
 
 
 def load_pattern(pattern_id: str) -> dict:
@@ -34,10 +34,10 @@ def load_pattern(pattern_id: str) -> dict:
     return yaml.safe_load(meta.read_text(encoding="utf-8"))
 
 
-def render(rule: dict) -> str:
-    pattern_id = rule.get("pattern")
+def render(requirement: dict) -> str:
+    pattern_id = requirement.get("pattern")
     if not pattern_id:
-        raise SystemExit(f"{rule['id']}: no pattern (use shacl escape hatch instead)")
+        raise SystemExit(f"{requirement['id']}: no pattern (use shacl escape hatch instead)")
     meta = load_pattern(pattern_id)
     env = Environment(
         loader=FileSystemLoader(str(PATTERNS)),
@@ -46,30 +46,30 @@ def render(rule: dict) -> str:
         lstrip_blocks=True,
     )
     template = env.get_template(meta["template"])
-    return template.render(rule=rule, rule_slug=slug(rule["id"]))
+    return template.render(requirement=requirement, requirement_slug=slug(requirement["id"]))
 
 
-def write_rule(path: Path) -> Path:
-    rule = yaml.safe_load(path.read_text(encoding="utf-8"))
-    out = OUT / f"{slug(rule['id'])}.ttl"
+def write_requirement(path: Path) -> Path:
+    requirement = yaml.safe_load(path.read_text(encoding="utf-8"))
+    out = OUT / f"{slug(requirement['id'])}.ttl"
     OUT.mkdir(parents=True, exist_ok=True)
-    if rule.get("shacl") and not rule.get("pattern"):
-        src = ROOT / rule["shacl"]
+    if requirement.get("shacl") and not requirement.get("pattern"):
+        src = ROOT / requirement["shacl"]
         if not src.exists():
-            raise SystemExit(f"{rule['id']}: shacl file {src} not found")
+            raise SystemExit(f"{requirement['id']}: shacl file {src} not found")
         shutil.copy(src, out)
     else:
-        out.write_text(render(rule), encoding="utf-8")
+        out.write_text(render(requirement), encoding="utf-8")
     return out
 
 
 def main(argv: list[str]) -> int:
-    paths = [Path(a) for a in argv] if argv else sorted(RULES.glob("*.yaml"))
+    paths = [Path(a) for a in argv] if argv else sorted(REQUIREMENTS.glob("*.yaml"))
     if not paths:
-        print("no rule files found")
+        print("no requirement files found")
         return 1
     for path in paths:
-        out = write_rule(path)
+        out = write_requirement(path)
         print(f"wrote {out.relative_to(ROOT)}")
     return 0
 
