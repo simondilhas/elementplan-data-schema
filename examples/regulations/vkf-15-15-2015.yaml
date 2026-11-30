@@ -1,0 +1,12 @@
+id: pragmaticbim:regulation/vkf-15-15-2015
+code: VKF BSR 15-15
+status: active
+name:
+  de: Brandschutzabstände, Tragwerke, Brandabschnitte
+  en: Fire protection distances, load-bearing structures, fire compartments
+jurisdiction:
+- ch
+edition: BSV 2015
+valid_from: "2015-01-01"
+publisher: VKF
+access: free

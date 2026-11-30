@@ -1,0 +1,55 @@
+id: pragmaticbim:requirement/fr-wh-02
+code: FR-WH-02
+sort_order: 2
+name:
+  de: Wohnungstrennwände
+  en: Dwelling separating walls
+description:
+  de: Wände zwischen Wohnungen brauchen einen Feuerwiderstand nach Gebäudehöhe.
+  en: Walls between dwellings need a fire rating by building height.
+status: active
+requirement_status: checkable
+requirement_kind: performance
+severity: violation
+jurisdiction:
+- ch
+edition: BSV 2015
+valid_from: "2015-01-01"
+uses:
+- pragmaticbim:use/wohnen
+source:
+  kind: norm
+  regulation: pragmaticbim:regulation/vkf-15-15-2015
+  clause: "3.7.1"
+  edition: BSV 2015
+subject:
+  elements:
+  - pragmaticbim:element/architecture-wall-interior-loadbearing
+when:
+  separates_units: true
+  fire_protection_concept: structural
+cases:
+- when:
+    building_height_category: low
+  target:
+    requirement_property_key: resistance_rating
+    attribute: {name: FireRating, pset: Pset_WallCommon}
+    target_operator: equals
+    target_value: REI 30
+- when:
+    building_height_category: medium
+  target:
+    requirement_property_key: resistance_rating
+    attribute: {name: FireRating, pset: Pset_WallCommon}
+    target_operator: equals
+    target_value: REI 60
+- when:
+    building_height_category: high_rise
+  target:
+    requirement_property_key: resistance_rating
+    attribute: {name: FireRating, pset: Pset_WallCommon}
+    target_operator: equals
+    target_value: REI 90
+pattern: separating-units
+needed_for_workflows:
+- pragmaticbim:workflow/qas-fire-protection
