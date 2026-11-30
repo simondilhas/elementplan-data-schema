@@ -69,6 +69,12 @@ def main(argv: list[str]) -> int:
         print("no requirement files found")
         return 1
     for path in paths:
+        requirement = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if not requirement.get("pattern") and not requirement.get("shacl"):
+            # Spatial / recipe requirements (e.g. minimum sizes) are checked
+            # from their typed target, not from a SHACL shape.
+            print(f"skipped {path.relative_to(ROOT)} (no pattern or shacl)")
+            continue
         out = write_requirement(path)
         print(f"wrote {out.relative_to(ROOT)}")
     return 0

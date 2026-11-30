@@ -285,6 +285,8 @@ enums:
       waiting: {}
       device: {}
       plant: {}
+      power_outlet: {}
+      light_switch: {}
 
   OpeningFunctionEnum:
     description: Purpose of an opening.
@@ -297,6 +299,40 @@ enums:
         description: Window.
       outdoor_access:
         description: Door to a private outdoor space.
+
+  PlacementRelationEnum:
+    description: >-
+      How an equipment item or opening sits relative to a target. next_to:
+      clear plan distance within distance; with side, the gap along the wall
+      from that jamb of the target opening. opposite: on the wall facing the
+      target's wall. same_wall_as / not_on_wall_with: on / not on the target's
+      wall. distance_to: plan distance centre to centre within distance.
+      facing: the front points at the target, deviation in degrees within
+      value. elevation: underside above finished floor within value, in
+      metres. not_in_clearance_of: stays out of the target's clearance zones.
+    permissible_values:
+      next_to: {}
+      opposite: {}
+      same_wall_as: {}
+      distance_to: {}
+      facing: {}
+      not_on_wall_with: {}
+      not_in_clearance_of: {}
+      elevation: {}
+
+  PlacementSideEnum:
+    description: Jamb of the target opening a next_to distance is measured from.
+    permissible_values:
+      latch_side: {}
+      hinge_side: {}
+
+  PlacementQuantifierEnum:
+    description: >-
+      each_subject (default): every placed item satisfies the rule against
+      some target. each_target: every target has at least one item satisfying it.
+    permissible_values:
+      each_subject: {}
+      each_target: {}
 
   QuantityBasisEnum:
     description: Room measure a scaled quantity is computed from.
@@ -388,6 +424,25 @@ enums:
       unit: {}
       space: {}
       element: {}
+      site: {}
+
+  GeometryConstraintTopicEnum:
+    description: >-
+      Site-map geometry topics owned by Requirement (formerly Context drawings
+      for legal setback / building lines).
+    permissible_values:
+      setback_line:
+        description: Abstandsfläche / setback line the envelope must clear.
+      building_line:
+        description: Baulinie / building line the envelope must clear.
+
+  GeometryOffsetSideEnum:
+    description: Which side of the reference border line the offset moves toward.
+    permissible_values:
+      inside: {}
+      outside: {}
+      left: {}
+      right: {}
 
   SpatialAdjacencyKindEnum:
     description: >-
@@ -840,16 +895,10 @@ slots:
     description: >-
       Ordered sizes of this option (e.g. small, medium, large), ordinal via
       sort_order. Omit when the option has no size scale.
-  size_restrictions:
-    multivalued: true
-    range: SizeRestriction
-    inlined_as_list: true
-    description: >-
-      Minimum sizes this size sets on room types the option produces.
   room_type:
     range: RoomType
     inlined: false
-    description: Room type a size restriction or unit room refers to.
+    description: Room type a unit room or related catalog row refers to.
   from_room_type:
     range: RoomType
     inlined: false
@@ -873,12 +922,6 @@ slots:
     description: >-
       Alternative ways to meet this scenario's need. Each option names the
       room types it adds and the edges between them.
-  restrictions:
-    range: RoomTypeRestriction
-    inlined: true
-    description: >-
-      Minimum size of this room configuration. Omit the object, or any measure
-      inside it, when that limit is not set.
   min_area:
     range: float
     description: Minimum floor area (size) in square metres.
@@ -943,9 +986,9 @@ slots:
     inlined_as_list: true
     description: >-
       Complete, explicit configurations available for this room type. Every
-      configuration carries its own attribute presets and restrictions;
-      values are never inherited or merged from the room type or another
-      configuration.
+      configuration carries its own attribute presets; values are never
+      inherited or merged from the room type or another configuration.
+      Minimum sizes live on spatial Requirements, not on the configuration.
   levels:
     multivalued: true
     range: ProjectGoalLevel
@@ -1345,14 +1388,16 @@ classes:
 
   RoomType:
     description: >-
-      Room or container in a single spatial type graph. A container composes
-      room types through contains; extends expresses specialization. External
-      room-name and IFC vocabularies remain references rather than classes in
-      the programme core.
+      Room or container recipe (Raumbuch) in a single spatial type graph. A
+      container composes room types through contains; extends expresses
+      specialization. External room-name and IFC vocabularies remain
+      references rather than classes in the programme core.
       configurations are the complete selectable forms of the room. Each
-      configuration explicitly contains all fixed element attributes and its
-      minimum size; there is no inheritance between the room type and its
-      configurations.
+      configuration explicitly contains all fixed element attributes; there
+      is no inheritance between the room type and its configurations.
+      Minimum dimensions and other obligations are Requirement records
+      (spatial targets keyed by subject.room_types / configuration), not
+      fields on this class.
       A container room type is a unit type and has exactly one use; a unit
       scenario applies to it when that use is in the scenario's uses.
       default_scope, activity and room_name place and name a room by
@@ -1405,7 +1450,8 @@ classes:
     description: >-
       One complete selectable configuration of a room type. attribute_presets
       is the full set of fixed element values for this configuration, not an
-      override or delta. restrictions contains its minimum dimensions.
+      override or delta. Minimum dimensions live on spatial Requirement
+      records (subject.room_types + configuration), not on this class.
       project_goal_levels optionally names the goal levels this configuration
       suits; omit it when the configuration is independent of goal levels.
       equipment and openings list what the room contains and how it is reached
@@ -1419,7 +1465,6 @@ classes:
       - description
       - project_goal_levels
       - attribute_presets
-      - restrictions
       - equipment
       - openings
       - status
@@ -1437,18 +1482,6 @@ classes:
         description: >-
           National or cantonal applicability of this configuration (e.g. min
           sizes from SIA 500 vs DIN 18040). Omit or [general] for everywhere.
-
-  RoomTypeRestriction:
-    description: >-
-      Minimum size of a room configuration. min_area is the floor area in
-      square metres.
-      min_height, min_length, and min_width are clear dimensions in metres.
-      Every measure is optional.
-    slots:
-      - min_area
-      - min_height
-      - min_length
-      - min_width
 
   OptionQuantity:
     description: >-
@@ -1773,12 +1806,52 @@ classes:
       max:
         range: float
 
+  PlacementTarget:
+    description: >-
+      What a placement constraint measures against: equipment of a function,
+      openings of a function, or the walls of one edge kind. Set exactly one.
+    attributes:
+      equipment_function:
+        range: EquipmentFunctionEnum
+      opening_function:
+        range: OpeningFunctionEnum
+      edge_kind:
+        range: EdgeKindEnum
+
+  PlacementVariant:
+    description: >-
+      Accepted alternative body for a placement constraint. The requirement
+      holds when the primary placement_* target or any variant holds.
+    attributes:
+      relation:
+        range: PlacementRelationEnum
+        required: true
+      target:
+        range: PlacementTarget
+        inlined: true
+      side:
+        range: PlacementSideEnum
+      distance:
+        range: NumericRange
+        inlined: true
+      value:
+        range: NumericRange
+        inlined: true
+      outside:
+        range: boolean
+        description: >-
+          The item stands on the far side of the room boundary (e.g. a switch
+          in the corridor next to the door).
+      comment:
+        range: string
+
   Equipment:
     description: >-
       One item a room of this configuration contains. components lists the
       allowed components; the generator picks one per item. quantity is a
       fixed count or an ItemQuantity. when and unless switch the item by
-      project goal level or scenario option.
+      project goal level or scenario option. Placement constraints are
+      Requirement records linked via requirements.
     slots:
       - id
       - sort_order
@@ -1808,6 +1881,13 @@ classes:
       unless:
         range: Condition
         inlined: true
+      requirements:
+        range: Requirement
+        multivalued: true
+        inlined: false
+        description: >-
+          Requirement ids this equipment row must satisfy. Placement bodies
+          live on the Requirement (target.placement_*).
 
   ConnectsTo:
     description: >-
@@ -1827,7 +1907,8 @@ classes:
     description: >-
       Door, window or passage of a room configuration, declared by the room it
       leads into. components lists the allowed opening components. A daylight
-      opening with quantity min 0 can name a fallback.
+      opening with quantity min 0 can name a fallback. Placement constraints
+      are Requirement records linked via requirements.
     slots:
       - id
       - sort_order
@@ -1866,6 +1947,13 @@ classes:
       unless:
         range: Condition
         inlined: true
+      requirements:
+        range: Requirement
+        multivalued: true
+        inlined: false
+        description: >-
+          Requirement ids this opening row must satisfy. Placement bodies
+          live on the Requirement (target.placement_*).
 
   RoomRelationship:
     description: >-
@@ -1891,32 +1979,25 @@ classes:
           Optional label for this edge (e.g. Zugang). Omit when the edge is
           only the link.
 
-  SizeRestriction:
-    description: >-
-      Minimum size an option size sets on one room type the option
-      produces. Every measure is optional; same units as RoomTypeRestriction.
-    slots:
-      - room_type
-      - min_area
-      - min_height
-      - min_length
-      - min_width
-    slot_usage:
-      room_type:
-        required: true
-
   OptionSize:
     description: >-
       Ordered size of an option (e.g. small, medium, large); sort_order is
-      the ordinal. size_restrictions name the room type they apply to,
-      because an option can produce several rooms. The size question is
-      asked when the chosen option has sizes.
+      the ordinal. requirements links spatial Requirement records that set
+      minimum sizes on room types the option produces (same link pattern as
+      Equipment). The size question is asked when the chosen option has sizes.
     slots:
       - id
       - sort_order
       - name
       - description
-      - size_restrictions
+    attributes:
+      requirements:
+        range: Requirement
+        multivalued: true
+        inlined: false
+        description: >-
+          Spatial Requirement ids this option size activates (min_area and
+          related targets on subject.room_types).
 
   RequirementSource:
     description: >-
@@ -2023,9 +2104,28 @@ classes:
         description: >-
           Equipment functions constrained by this requirement (e.g. sanitary
           fixture pairs for spatial spacing requirements).
+      opening_functions:
+        range: OpeningFunctionEnum
+        multivalued: true
+        description: >-
+          Opening functions constrained by this requirement (e.g. access or
+          daylight openings linked from a room-type opening row).
       scope:
         range: RequirementScopeEnum
         description: Explicit granularity when not implied by elements or room_types.
+
+  GeometryOffset:
+    description: >-
+      Metres and side for a line drawn on a border then moved off it
+      (same shape as Context drawing offset).
+    attributes:
+      m:
+        range: float
+        required: true
+        minimum_value: 0
+      side:
+        range: GeometryOffsetSideEnum
+        required: true
 
   RequirementTarget:
     description: >-
@@ -2119,6 +2219,59 @@ classes:
         minimum_value: 0
       measure:
         range: DistanceMeasureEnum
+      # Placement (room-recipe layout constraints; formerly PlacementRule on fit-out rows)
+      placement_relation:
+        range: PlacementRelationEnum
+        description: >-
+          How the subject equipment or opening sits relative to placement_target
+          (next_to, opposite, same_wall_as, distance_to, elevation, …).
+      placement_target:
+        range: PlacementTarget
+        inlined: true
+        description: Equipment function, opening function, or edge kind measured against.
+      placement_side:
+        range: PlacementSideEnum
+      placement_distance:
+        range: NumericRange
+        inlined: true
+      placement_value:
+        range: NumericRange
+        inlined: true
+        description: Elevation or other scalar range when relation is elevation.
+      placement_quantifier:
+        range: PlacementQuantifierEnum
+      placement_outside:
+        range: boolean
+        description: >-
+          The item stands on the far side of the room boundary (e.g. a switch
+          in the corridor next to the door).
+      placement_variants:
+        range: PlacementVariant
+        multivalued: true
+        inlined_as_list: true
+        description: OR alternatives; the requirement holds if primary or any variant holds.
+      # Site geometry constraints (Abstandsfläche / Baulinie; formerly Context drawings)
+      geometry_topic:
+        range: GeometryConstraintTopicEnum
+        description: >-
+          Legal site-line topic. When set, ``geometry`` holds the GeoJSON that
+          envelope checks must clear (subject.scope should be site).
+      geometry:
+        range: Any
+        description: >-
+          GeoJSON geometry in ``geometry_crs`` (LineString for setback/building
+          lines). Same shape as a Context drawing ``geometry``.
+      geometry_crs:
+        range: string
+        description: CRS of geometry / geometry_reference (default EPSG:4326).
+        ifabsent: string(EPSG:4326)
+      geometry_reference:
+        range: Any
+        description: Optional border LineString before offset was applied.
+      geometry_offset:
+        range: GeometryOffset
+        inlined: true
+        description: Optional metres/side move from geometry_reference to geometry.
       # Material (pbs:MaterialRequirement)
       material_category:
         range: string

@@ -193,7 +193,7 @@ for slot_name in (
 for legacy_slot in ("attribute_presets", "restrictions"):
     if legacy_slot in room_type_slots:
         raise SystemExit(
-            f"RoomType must not include {legacy_slot}; it belongs on RoomTypeConfiguration."
+            f"RoomType must not include {legacy_slot}; presets belong on RoomTypeConfiguration and minimum sizes on spatial Requirements."
         )
 
 if "RoomTypeConfiguration" not in schema["classes"]:
@@ -206,7 +206,6 @@ for slot_name in (
     "description",
     "project_goal_levels",
     "attribute_presets",
-    "restrictions",
     "status",
 ):
     if slot_name not in configuration_slots:
@@ -254,26 +253,23 @@ if (
         "configurations slot must be multivalued RoomTypeConfiguration with inlined_as_list: true"
     )
 
-if "RoomTypeRestriction" not in schema["classes"]:
-    raise SystemExit("RoomTypeRestriction class is missing.")
-restriction_slots = schema["classes"]["RoomTypeRestriction"]["slots"]
+if "RoomTypeRestriction" in schema["classes"]:
+    raise SystemExit(
+        "RoomTypeRestriction must not exist; minimum sizes are spatial Requirements."
+    )
+if "SizeRestriction" in schema["classes"]:
+    raise SystemExit(
+        "SizeRestriction must not exist; OptionSize.requirements links spatial Requirements."
+    )
+for gone_slot in ("restrictions", "size_restrictions"):
+    if gone_slot in schema["slots"]:
+        raise SystemExit(f"Shared slot {gone_slot} must be removed.")
+if "PlacementRule" in schema["classes"]:
+    raise SystemExit("PlacementRule must not exist; placement lives on Requirement.target.")
 for slot_name in ("min_area", "min_height", "min_length", "min_width"):
-    if slot_name not in restriction_slots:
-        raise SystemExit(f"RoomTypeRestriction class is missing the {slot_name} slot.")
     measure = schema["slots"].get(slot_name)
     if not measure or measure.get("range") != "float" or measure.get("required"):
         raise SystemExit(f"{slot_name} slot must be an optional float.")
-
-restrictions_slot = schema["slots"].get("restrictions")
-if (
-    not restrictions_slot
-    or restrictions_slot.get("range") != "RoomTypeRestriction"
-    or restrictions_slot.get("multivalued")
-    or restrictions_slot.get("inlined") is not True
-):
-    raise SystemExit(
-        "restrictions slot must be a single inlined RoomTypeRestriction"
-    )
 
 if "AttributePreset" not in schema["classes"]:
     raise SystemExit("AttributePreset class is missing.")
@@ -576,12 +572,33 @@ require_class_slots("ReferenceQuantity", ("id", "code", "sort_order", "name", "u
 
 print("Schema contract OK: ProjectGoal group/uses/allows_multiple, exclusive levels, Use typical_levels/reference_quantity")
 
-require_class_slots("OptionSize", ("id", "sort_order", "name", "size_restrictions"))
-require_class_slots(
-    "SizeRestriction",
-    ("room_type", "min_area", "min_height", "min_length", "min_width"),
-)
-require_required("SizeRestriction", "room_type")
+require_class_slots("OptionSize", ("id", "sort_order", "name"))
+for class_name in ("OptionSize", "Equipment", "Opening"):
+    requirements_attr = schema["classes"][class_name].get("attributes", {}).get("requirements") or {}
+    if (
+        requirements_attr.get("range") != "Requirement"
+        or not requirements_attr.get("multivalued")
+        or requirements_attr.get("inlined") is not False
+    ):
+        raise SystemExit(
+            f"{class_name}.requirements must be a multivalued Requirement reference with inlined: false."
+        )
+requirement_target_attrs = schema["classes"]["RequirementTarget"]["attributes"]
+for attr_name in (
+    "placement_relation",
+    "placement_target",
+    "placement_side",
+    "placement_distance",
+    "placement_value",
+    "placement_quantifier",
+    "placement_outside",
+    "placement_variants",
+    "geometry_topic",
+):
+    if attr_name not in requirement_target_attrs:
+        raise SystemExit(f"RequirementTarget is missing the {attr_name} attribute.")
+if "opening_functions" not in schema["classes"]["RequirementSubject"]["attributes"]:
+    raise SystemExit("RequirementSubject is missing opening_functions.")
 
 for slot_name, range_name in (
     ("room_type", "RoomType"),
@@ -594,7 +611,6 @@ require_reference("adds", "RoomType", multivalued=True)
 for slot_name, range_name in (
     ("options", "ScenarioOption"),
     ("sizes", "OptionSize"),
-    ("size_restrictions", "SizeRestriction"),
     ("room_relationships", "RoomRelationship"),
 ):
     require_inlined_list(slot_name, range_name)
@@ -1019,8 +1035,9 @@ for class_name, props in (
     ("ScenarioOption", ("id", "project_goal_levels", "target", "sizes", "adds", "room_relationships", "exclusive", "excludes")),
     ("ProjectGoal", ("is_boundary_condition", "group", "uses", "allows_multiple")),
     ("ProjectGoalLevel", ("activated_room_types", "exclusive")),
-    ("OptionSize", ("size_restrictions",)),
-    ("SizeRestriction", ("room_type",)),
+    ("OptionSize", ("requirements",)),
+    ("Equipment", ("requirements",)),
+    ("Opening", ("requirements",)),
 ):
     if class_name not in defs:
         raise SystemExit(f"Compiled JSON Schema is missing {class_name}.")
@@ -1060,8 +1077,9 @@ if "room_relationships" not in compiled["$defs"]["ScenarioOption"]["properties"]
     raise SystemExit("Compiled JSON Schema ScenarioOption is missing room_relationships.")
 if "room_relationships" in compiled["$defs"]["UsageScenario"]["properties"]:
     raise SystemExit("Compiled JSON Schema UsageScenario must not include room_relationships.")
-if "RoomTypeRestriction" not in compiled["$defs"]:
-    raise SystemExit("Compiled JSON Schema is missing RoomTypeRestriction.")
+for gone_class in ("RoomTypeRestriction", "SizeRestriction", "PlacementRule"):
+    if gone_class in compiled["$defs"]:
+        raise SystemExit(f"Compiled JSON Schema must not include {gone_class}.")
 if "RoomTypeConfiguration" not in compiled["$defs"]:
     raise SystemExit("Compiled JSON Schema is missing RoomTypeConfiguration.")
 room_type_props = compiled["$defs"]["RoomType"]["properties"]
@@ -1080,7 +1098,6 @@ for prop_name in (
     "description",
     "project_goal_levels",
     "attribute_presets",
-    "restrictions",
     "status",
 ):
     if prop_name not in configuration_props:
@@ -1102,9 +1119,11 @@ if "project_goal_levels" in configuration_required:
     raise SystemExit(
         "Compiled JSON Schema RoomTypeConfiguration.project_goal_levels must stay optional."
     )
+if "restrictions" in configuration_props:
+    raise SystemExit("Compiled JSON Schema RoomTypeConfiguration must not include restrictions.")
 for measure_name in ("min_area", "min_height", "min_length", "min_width"):
-    if measure_name not in compiled["$defs"]["RoomTypeRestriction"]["properties"]:
-        raise SystemExit(f"Compiled JSON Schema RoomTypeRestriction is missing {measure_name}.")
+    if measure_name not in compiled["$defs"]["RequirementTarget"]["properties"]:
+        raise SystemExit(f"Compiled JSON Schema RequirementTarget is missing {measure_name}.")
 if "max_distance" not in compiled["$defs"]["RoomRelationship"]["properties"]:
     raise SystemExit("Compiled JSON Schema RoomRelationship is missing max_distance.")
 if "room_relationships" in compiled["$defs"]["ElementplanDataset"]["properties"]:

@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/gate-warteraum-standard-size
+name:
+  de: Gate-Warteraum, Mindestgrösse
+  en: Gate lounge, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/gate-warteraum
+  configuration: pragmaticbim:room-type-configuration/gate-warteraum-standard
+  scope: space
+target:
+  min_area: 150
+  min_height: 3
+  min_length: 18
+  min_width: 10

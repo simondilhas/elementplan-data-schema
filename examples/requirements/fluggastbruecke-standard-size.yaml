@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/fluggastbruecke-standard-size
+name:
+  de: Fluggastbrücke, Mindestgrösse
+  en: Passenger boarding bridge, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/fluggastbruecke
+  configuration: pragmaticbim:room-type-configuration/fluggastbruecke-standard
+  scope: space
+target:
+  min_area: 40
+  min_height: 2.4
+  min_length: 20
+  min_width: 2

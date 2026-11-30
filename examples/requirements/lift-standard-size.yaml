@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/lift-standard-size
+name:
+  de: Lift, Mindestgrösse
+  en: Lift, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/lift
+  configuration: pragmaticbim:room-type-configuration/lift-standard
+  scope: space
+target:
+  min_area: 6
+  min_height: 2.4
+  min_length: 2.2
+  min_width: 1.6

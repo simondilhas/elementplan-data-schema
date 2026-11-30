@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/check-in-halle-standard-size
+name:
+  de: Check-in-Halle, Mindestgrösse
+  en: Check-in hall, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/check-in-halle
+  configuration: pragmaticbim:room-type-configuration/check-in-halle-standard
+  scope: space
+target:
+  min_area: 800
+  min_height: 4.5
+  min_length: 40
+  min_width: 20

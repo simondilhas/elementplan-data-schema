@@ -43,9 +43,8 @@ options:
     name:
       de: mittel
       en: medium
-    size_restrictions:
-    - room_type: pragmaticbim:room-type/balkon-terrasse
-      min_area: 8
+    requirements:
+    - pragmaticbim:requirement/balkon-terrasse-mittel-size
   - id: pragmaticbim:option-size/balkon-terrasse-gross
     sort_order: 3
     name:

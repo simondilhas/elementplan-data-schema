@@ -24,10 +24,5 @@ configurations:
     value:
       de: Betreuungs-Warteraum
       en: Assistance waiting room
-  restrictions:
-    min_area: 30
-    min_height: 2.5
-    min_length: 6
-    min_width: 5
   status: active
 status: active

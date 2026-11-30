@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/sicherheitskontrolle-standard-size
+name:
+  de: Sicherheitskontrolle, Mindestgrösse
+  en: Security screening, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/sicherheitskontrolle
+  configuration: pragmaticbim:room-type-configuration/sicherheitskontrolle-standard
+  scope: space
+target:
+  min_area: 200
+  min_height: 3
+  min_length: 20
+  min_width: 8

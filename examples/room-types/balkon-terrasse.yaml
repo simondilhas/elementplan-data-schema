@@ -26,8 +26,6 @@ configurations:
     en: medium
   attribute_presets: []
   status: active
-  restrictions:
-    min_area: 8
 - id: pragmaticbim:room-type-configuration/balkon-terrasse-gross
   sort_order: 3
   name:
@@ -35,6 +33,4 @@ configurations:
     en: large
   attribute_presets: []
   status: active
-  restrictions:
-    min_area: 12
 status: active
