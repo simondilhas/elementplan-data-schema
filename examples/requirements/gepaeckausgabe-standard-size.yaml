@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/gepaeckausgabe-standard-size
+name:
+  de: Gepäckausgabe, Mindestgrösse
+  en: Baggage reclaim, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/gepaeckausgabe
+  configuration: pragmaticbim:room-type-configuration/gepaeckausgabe-standard
+  scope: space
+target:
+  min_area: 300
+  min_height: 4
+  min_length: 25
+  min_width: 12

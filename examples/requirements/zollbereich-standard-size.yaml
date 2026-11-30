@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/zollbereich-standard-size
+name:
+  de: Zollbereich, Mindestgrösse
+  en: Customs area, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/zollbereich
+  configuration: pragmaticbim:room-type-configuration/zollbereich-standard
+  scope: space
+target:
+  min_area: 80
+  min_height: 3
+  min_length: 12
+  min_width: 6

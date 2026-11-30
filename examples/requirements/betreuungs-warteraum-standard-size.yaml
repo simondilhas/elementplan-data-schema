@@ -1,0 +1,20 @@
+id: pragmaticbim:requirement/betreuungs-warteraum-standard-size
+name:
+  de: Betreuungs-Warteraum, Mindestgrösse
+  en: Assistance waiting room, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/betreuungs-warteraum
+  configuration: pragmaticbim:room-type-configuration/betreuungs-warteraum-standard
+  scope: space
+target:
+  min_area: 30
+  min_height: 2.5
+  min_length: 6
+  min_width: 5

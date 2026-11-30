@@ -1,0 +1,19 @@
+id: pragmaticbim:requirement/ambulift-standplatz-standard-size
+name:
+  de: Ambulift-Standplatz, Mindestgrösse
+  en: Ambulift stand, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/ambulift-standplatz
+  configuration: pragmaticbim:room-type-configuration/ambulift-standplatz-standard
+  scope: space
+target:
+  min_area: 50
+  min_length: 10
+  min_width: 5

@@ -1,0 +1,17 @@
+id: pragmaticbim:requirement/balkon-terrasse-gross-size
+name:
+  de: Balkon oder Terrasse gross, Mindestgrösse
+  en: Balcony or terrace large, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/balkon-terrasse
+  configuration: pragmaticbim:room-type-configuration/balkon-terrasse-gross
+  scope: space
+target:
+  min_area: 12

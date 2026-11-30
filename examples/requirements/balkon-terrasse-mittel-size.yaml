@@ -1,0 +1,17 @@
+id: pragmaticbim:requirement/balkon-terrasse-mittel-size
+name:
+  de: Balkon oder Terrasse mittel, Mindestgrösse
+  en: Balcony or terrace medium, minimum size
+status: active
+requirement_status: checkable
+requirement_kind: spatial
+severity: violation
+source:
+  kind: default
+subject:
+  room_types:
+  - pragmaticbim:room-type/balkon-terrasse
+  configuration: pragmaticbim:room-type-configuration/balkon-terrasse-mittel
+  scope: space
+target:
+  min_area: 8
