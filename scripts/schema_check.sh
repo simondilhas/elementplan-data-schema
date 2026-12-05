@@ -1838,4 +1838,48 @@ for project in examples/solutions/*/; do
   python scripts/check_solution.py "$project"
 done
 
+python - <<'PY2'
+import json
+import sys
+from pathlib import Path
+
+import jsonschema
+import yaml
+from linkml.generators.jsonschemagen import JsonSchemaGenerator
+
+sys.path.insert(0, "scripts")
+from validate_reference import construction_method_errors
+
+schema = yaml.safe_load(Path("schema/elementplan.linkml.yaml").read_text(encoding="utf-8"))
+for class_name in (
+    "ConstructionMethod", "ConstructionState", "ConstructionStep",
+    "ConstructionStepPart", "ConstructionCheck", "ConstructionTolerance",
+):
+    if class_name not in schema["classes"]:
+        raise SystemExit(f"{class_name} class is missing.")
+if "construction_methods" not in schema["classes"]["ElementplanDataset"]["slots"]:
+    raise SystemExit("ElementplanDataset is missing construction_methods.")
+step_attrs = schema["classes"]["ConstructionStep"]["attributes"]
+for forbidden in ("geometry", "parameters", "placement"):
+    if forbidden in step_attrs or forbidden in schema["classes"]["ConstructionMethod"]["attributes"]:
+        raise SystemExit(f"Construction methods carry no {forbidden}: geometry lives in the model, values in the project.")
+
+methods = [
+    yaml.safe_load(path.read_text(encoding="utf-8"))
+    for path in sorted(Path("examples/construction-methods").glob("*.yaml"))
+]
+if not methods:
+    raise SystemExit("examples/construction-methods is empty.")
+generated = json.loads(
+    JsonSchemaGenerator("schema/elementplan.linkml.yaml", not_closed=False, top_class="ElementplanDataset").serialize()
+)
+errors = [e.message for e in jsonschema.validators.validator_for(generated)(generated).iter_errors({"construction_methods": methods})]
+errors += construction_method_errors({"construction_methods": methods})
+for message in errors:
+    print(message)
+if errors:
+    raise SystemExit(f"{len(errors)} construction method error(s)")
+print(f"Construction methods OK: {len(methods)} examples")
+PY2
+
 echo "Schema check passed."

@@ -12,6 +12,12 @@ must list exactly one use. The schema requires uses on containers; the
 generated JSON Schema cannot cap it at one, so more than one use is checked
 here.
 
+construction_method_errors checks each method's states and steps: every
+state a step names is declared, every required state is external or produced
+by an earlier step, every non-external state is produced, step and state ids
+are unique, and met requirements, elements and products resolve when their
+collections are loaded.
+
 goal_level_errors checks the levels a project picked: one per goal unless the
 goal allows_multiple, and an exclusive level never together with another.
 """
@@ -41,6 +47,7 @@ FOLDERS = {
     "requirements": "requirements",
     "regulations": "regulations",
     "workflows": "workflows",
+    "construction_methods": "construction_methods",
 }
 DEFAULT = ("room_types", "usage_scenarios", "components", "product_sheets")
 
@@ -115,6 +122,53 @@ def requirement_reference_errors(dataset: dict) -> list[str]:
     return errors
 
 
+def construction_method_errors(dataset: dict) -> list[str]:
+    errors: list[str] = []
+    element_ids = {r["id"] for r in dataset.get("elements") or []}
+    product_ids = {r["id"] for r in dataset.get("product_sheets") or []}
+    requirement_ids = {r["id"] for r in dataset.get("requirements") or []}
+    for method in dataset.get("construction_methods") or []:
+        mid = method.get("id", "?")
+        states = method.get("states") or []
+        state_ids = [s["id"] for s in states]
+        external = {s["id"] for s in states if s.get("external")}
+        for dup in {i for i in state_ids if state_ids.count(i) > 1}:
+            errors.append(f"{mid}: state {dup} declared twice")
+        step_ids = [s.get("id") for s in method.get("steps") or []]
+        for dup in {i for i in step_ids if step_ids.count(i) > 1}:
+            errors.append(f"{mid}: step {dup} declared twice")
+        if element_ids and method.get("result_element") not in element_ids:
+            errors.append(f"{mid}: unknown result_element {method.get('result_element')}")
+        for product in method.get("products") or []:
+            if product_ids and product not in product_ids:
+                errors.append(f"{mid}: unknown product {product}")
+        produced: set[str] = set()
+        for step in method.get("steps") or []:
+            sid = f"{mid}#{step.get('id')}"
+            for state in step.get("required_states") or []:
+                if state not in state_ids:
+                    errors.append(f"{sid}: requires undeclared state {state}")
+                elif state not in external and state not in produced:
+                    errors.append(f"{sid}: requires {state} before any step produces it")
+            for state in step.get("produced_states") or []:
+                if state not in state_ids:
+                    errors.append(f"{sid}: produces undeclared state {state}")
+                elif state in external:
+                    errors.append(f"{sid}: produces external state {state}")
+                produced.add(state)
+            for part in step.get("added_parts") or []:
+                if element_ids and part.get("element") not in element_ids:
+                    errors.append(f"{sid}: unknown element {part.get('element')}")
+                if part.get("product") and product_ids and part["product"] not in product_ids:
+                    errors.append(f"{sid}: unknown product {part['product']}")
+            for requirement in step.get("met_requirements") or []:
+                if requirement_ids and requirement not in requirement_ids:
+                    errors.append(f"{sid}: unknown requirement {requirement}")
+        for state in set(state_ids) - external - produced:
+            errors.append(f"{mid}: state {state} is never produced")
+    return errors
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
@@ -125,6 +179,8 @@ def main(argv: list[str]) -> int:
     needed = set(collections)
     if "requirements" in needed:
         needed.update(("uses", "elements", "room_types", "regulations", "workflows"))
+    if "construction_methods" in needed:
+        needed.update(("elements", "product_sheets", "requirements"))
     schema = json.loads(JsonSchemaGenerator(str(SCHEMA), not_closed=False, top_class="ElementplanDataset").serialize())
     validator = jsonschema.validators.validator_for(schema)(schema)
     dataset = load_dataset(reference, tuple(sorted(needed)))
@@ -144,6 +200,10 @@ def main(argv: list[str]) -> int:
     if "requirements" in collections:
         for message in requirement_reference_errors(dataset):
             print(f"requirements: {message}")
+            extra.append(message)
+    if "construction_methods" in collections:
+        for message in construction_method_errors(dataset):
+            print(f"construction_methods: {message}")
             extra.append(message)
     print()
     for slot in collections:

@@ -126,6 +126,26 @@ enums:
       units: {}
       spaces: {}
 
+  ToleranceMeasureEnum:
+    description: What a construction tolerance limits.
+    permissible_values:
+      position: {description: Deviation from the set-out position.}
+      dimension: {description: "Deviation of a length, width, height or thickness."}
+      verticality: {description: Deviation from plumb over a reference length.}
+      flatness: {description: Deviation of a surface from a straight edge over a reference length.}
+      level: {description: Deviation from the set-out height.}
+      alignment: {description: "Offset between neighbouring parts, such as board joints."}
+      angle: {description: Deviation from a right or set angle.}
+
+  ConstructionEvidenceEnum:
+    description: How a construction check is documented.
+    permissible_values:
+      visual: {description: "Visual check; no record beyond the checklist."}
+      photo: {description: Photo of the finished step.}
+      measurement: {description: Measured value recorded.}
+      test_report: {description: "Test or inspection report, such as a pressure or airtightness test."}
+      sign_off: {description: Signed release by the responsible person.}
+
   RequirementSeverityEnum:
     description: How a failed requirement is reported.
     permissible_values:
@@ -1169,6 +1189,13 @@ slots:
     description: >-
       Parametric geometry templates for placeable objects. Each references an
       element and adds size, clearances, placement rules and connections.
+  construction_methods:
+    multivalued: true
+    range: ConstructionMethod
+    inlined_as_list: true
+    description: >-
+      Generic construction methods: ordered steps with required and produced
+      states, added parts, checks, tolerances and met requirements.
   equipment:
     multivalued: true
     range: Equipment
@@ -1283,6 +1310,7 @@ classes:
       - elements
       - components
       - product_sheets
+      - construction_methods
     slot_usage:
       uses:
         inlined: true
@@ -1601,6 +1629,184 @@ classes:
         required: true
       tender_text:
         required: true
+
+  ConstructionMethod:
+    description: >-
+      Generic, project-independent way to build one element type, written as
+      ordered steps. Like a BTLx processing list for a timber part, it
+      describes the work, not the result. A method carries no geometry and no
+      project values: steps name the elements, products and components they
+      add, the model holds where those sit, and dimensions, spacings and
+      tolerance classes come from the project. states declares every
+      condition the steps require or produce; external states (screed dry,
+      building weathertight) are produced by other trades or methods.
+    slots:
+      - id
+      - code
+      - sort_order
+      - name
+      - definition
+      - comment
+      - status
+      - jurisdiction
+      - edition
+      - valid_from
+      - valid_until
+    attributes:
+      result_element:
+        range: string
+        required: true
+        description: >-
+          Opaque element id the method builds (e.g.
+          pragmaticbim:element/architecture-wall-interior).
+      products:
+        range: ProductSheet
+        multivalued: true
+        inlined: false
+        description: Product classes the method is written for, such as a drywall system.
+      states:
+        range: ConstructionState
+        multivalued: true
+        inlined_as_list: true
+        required: true
+      steps:
+        range: ConstructionStep
+        multivalued: true
+        inlined_as_list: true
+        required: true
+        minimum_cardinality: 1
+        description: >-
+          Steps in a valid default order. The order the work may take on site
+          follows from required_states and produced_states, so steps whose
+          states allow it can be swapped or run in parallel.
+
+  ConstructionState:
+    description: >-
+      A named condition of the work, such as frame standing or services
+      inspected. Steps require and produce states; the states before and
+      after a step replace geometry snapshots, which follow from the added
+      parts. external marks a precondition no step of this method produces.
+    slots:
+      - id
+      - name
+      - definition
+    attributes:
+      external:
+        range: boolean
+        ifabsent: "false"
+        description: True when the state is produced outside this method (another trade or method).
+
+  ConstructionStep:
+    description: >-
+      One step of a construction method: what it requires, what it adds, what
+      the crew checks, which tolerances it holds, the states it produces and
+      the requirements met from then on. Carries no geometry and no project
+      values.
+    slots:
+      - id
+      - sort_order
+      - name
+      - description
+    attributes:
+      required_states:
+        range: ConstructionState
+        multivalued: true
+        inlined: false
+        description: States that must hold before the step starts.
+      produced_states:
+        range: ConstructionState
+        multivalued: true
+        inlined: false
+        required: true
+        description: States that hold once the step is done.
+      added_parts:
+        range: ConstructionStepPart
+        multivalued: true
+        inlined_as_list: true
+        description: >-
+          Elements, products or components the step adds. A step that only
+          works on existing parts (joints, inspection) adds none.
+      trades:
+        range: string
+        multivalued: true
+        description: Trades doing the step, as lowercase tags (e.g. drywall, electrical).
+      checklist:
+        range: ConstructionCheck
+        multivalued: true
+        inlined_as_list: true
+        description: What the crew checks before the step counts as done.
+      tolerances:
+        range: ConstructionTolerance
+        multivalued: true
+        inlined_as_list: true
+      hold_point:
+        range: LocalizedText
+        description: >-
+          Inspection or release that must happen before any step requiring
+          this step's states starts, and who gives it.
+      met_requirements:
+        range: Requirement
+        multivalued: true
+        inlined: false
+        description: >-
+          Requirements the built part meets from this step on. Before it, the
+          part does not yet meet them (a wall has no fire rating until it is
+          closed).
+
+  ConstructionStepPart:
+    description: >-
+      A part a step adds, named by its element and optionally narrowed to a
+      product class or a component. Position and size live in the model.
+    attributes:
+      element:
+        range: string
+        required: true
+        description: Opaque element id the added part is modelled as.
+      product:
+        range: ProductSheet
+        inlined: false
+      component:
+        range: Component
+        inlined: false
+      name:
+        range: LocalizedText
+        description: Optional label for the part within the step, such as board layer side B.
+
+  ConstructionCheck:
+    description: One item the crew checks at the end of a step.
+    attributes:
+      text:
+        range: LocalizedText
+        required: true
+      evidence:
+        range: ConstructionEvidenceEnum
+        description: What documents the check, when the project asks for it.
+
+  ConstructionTolerance:
+    description: >-
+      A tolerance a step has to hold. The method names the measure and the
+      source; the limit value comes from the tolerance class the project
+      agreed, unless the method is bound to one product or norm edition.
+    attributes:
+      measure:
+        range: ToleranceMeasureEnum
+        required: true
+      description:
+        range: LocalizedText
+      max_deviation:
+        range: float
+        minimum_value: 0
+        description: Limit value in unit, only when it does not depend on the project.
+      unit:
+        range: string
+      reference_length:
+        range: float
+        minimum_value: 0
+        description: Measuring length in metres for flatness or verticality limits.
+      source:
+        range: RequirementSource
+        inlined: true
+        description: Norm clause or product document the tolerance comes from.
 
   ComponentParameter:
     description: One nominal dimension of a component, keyed by its name (width, depth, height, clear_width, ...).

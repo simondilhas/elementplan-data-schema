@@ -1,0 +1,214 @@
+id: pragmaticbim:construction-method/drywall-partition-single-stud
+code: CM-ARC-WALL-INT-01
+sort_order: 1
+status: active
+jurisdiction:
+- general
+name:
+  de: Ständerwand Trockenbau, einfaches Ständerwerk
+  fr: Cloison sèche à ossature simple
+  it: Parete in cartongesso con orditura semplice
+  en: Drywall partition, single stud frame
+definition:
+  de: Baut eine nicht tragende Innenwand aus Metallständerwerk, Dämmung und beidseitiger Beplankung. Installationen werden nach der ersten Seite eingelegt und vor dem Schliessen abgenommen.
+  fr: Construit une paroi intérieure non porteuse en ossature métallique, isolation et parement des deux côtés. Les installations sont posées après le premier côté et réceptionnées avant la fermeture.
+  it: Costruisce una parete interna non portante con orditura metallica, isolamento e rivestimento sui due lati. Gli impianti sono posati dopo il primo lato e collaudati prima della chiusura.
+  en: Builds a non-loadbearing interior wall from a metal stud frame, insulation and boards on both sides. Services go in after the first side and are inspected before the wall is closed.
+result_element: pragmaticbim:element/architecture-wall-interior
+products:
+- pragmaticbim:product/swp-drywall
+states:
+- id: rough-construction-dry
+  external: true
+  name:
+    de: Rohbau trocken und geschlossen
+    fr: Gros œuvre sec et fermé
+    it: Rustico asciutto e chiuso
+    en: Shell dry and closed
+- id: frame-standing
+  name:
+    de: Ständerwerk steht
+    fr: Ossature montée
+    it: Orditura montata
+    en: Frame standing
+- id: reinforcement-installed
+  name:
+    de: Verstärkungen eingebaut
+    fr: Renforts posés
+    it: Rinforzi posati
+    en: Reinforcement installed
+- id: side-a-closed
+  name:
+    de: Erste Seite beplankt
+    fr: Premier côté parementé
+    it: Primo lato rivestito
+    en: First side boarded
+- id: services-installed
+  name:
+    de: Installationen eingelegt und abgenommen
+    fr: Installations posées et réceptionnées
+    it: Impianti posati e collaudati
+    en: Services installed and inspected
+- id: wall-closed
+  name:
+    de: Wand geschlossen
+    fr: Paroi fermée
+    it: Parete chiusa
+    en: Wall closed
+- id: penetrations-sealed
+  name:
+    de: Durchführungen abgeschottet
+    fr: Traversées obturées
+    it: Passaggi sigillati
+    en: Penetrations sealed
+steps:
+- id: frame
+  sort_order: 1
+  name:
+    de: Ständerwerk stellen
+    fr: Monter l'ossature
+    it: Montare l'orditura
+    en: Erect the stud frame
+  required_states: [rough-construction-dry]
+  produced_states: [frame-standing]
+  trades: [drywall]
+  added_parts:
+  - element: pragmaticbim:element/architecture-wall-interior
+    product: pragmaticbim:product/swp-drywall
+  checklist:
+  - text:
+      de: Boden- und Deckenprofile mit Anschlussdichtung befestigt
+      fr: Profilés de sol et de plafond fixés avec bande de raccord
+      it: Profili a pavimento e a soffitto fissati con nastro di raccordo
+      en: Floor and ceiling tracks fixed with sealing strip
+    evidence: visual
+  - text:
+      de: Ständer in den Profilen fixiert, Türständer verstärkt
+      fr: Montants fixés dans les profilés, montants de porte renforcés
+      it: Montanti fissati nei profili, montanti delle porte rinforzati
+      en: Studs fixed in the tracks, door studs reinforced
+    evidence: visual
+  tolerances:
+  - measure: position
+    description:
+      de: Lage der Wandachse gemäss Toleranzklasse des Projekts
+      fr: Position de l'axe de la paroi selon la classe de tolérance du projet
+      it: Posizione dell'asse della parete secondo la classe di tolleranza del progetto
+      en: Position of the wall axis per the project tolerance class
+  - measure: verticality
+    description:
+      de: Lot der Ständer gemäss Toleranzklasse des Projekts
+      fr: Aplomb des montants selon la classe de tolérance du projet
+      it: Piombo dei montanti secondo la classe di tolleranza del progetto
+      en: Plumb of the studs per the project tolerance class
+- id: reinforcement
+  sort_order: 2
+  name:
+    de: Verstärkungen einbauen
+    fr: Poser les renforts
+    it: Posare i rinforzi
+    en: Install reinforcement
+  required_states: [frame-standing]
+  produced_states: [reinforcement-installed]
+  trades: [drywall]
+  added_parts:
+  - element: pragmaticbim:element/architecture-drywall-reinforcement
+  checklist:
+  - text:
+      de: Hinter jedem wandhängenden Objekt im Modell liegt eine Verstärkung
+      fr: Un renfort est posé derrière chaque objet suspendu du modèle
+      it: Dietro ogni oggetto sospeso del modello è posato un rinforzo
+      en: Reinforcement sits behind every wall-hung object in the model
+    evidence: photo
+- id: board-side-a
+  sort_order: 3
+  name:
+    de: Erste Seite beplanken
+    fr: Parementer le premier côté
+    it: Rivestire il primo lato
+    en: Board the first side
+  required_states: [reinforcement-installed]
+  produced_states: [side-a-closed]
+  trades: [drywall]
+  checklist:
+  - text:
+      de: Plattenstösse auf Ständern, Schrauben im vorgegebenen Abstand
+      fr: Joints de plaques sur les montants, vis à l'entraxe prescrit
+      it: Giunti delle lastre sui montanti, viti all'interasse prescritto
+      en: Board joints on studs, screws at the specified spacing
+    evidence: visual
+- id: services
+  sort_order: 4
+  name:
+    de: Installationen einlegen
+    fr: Poser les installations
+    it: Posare gli impianti
+    en: Install services
+  required_states: [side-a-closed]
+  produced_states: [services-installed]
+  trades: [electrical, plumbing]
+  checklist:
+  - text:
+      de: Dosen und Leitungen an der Lage gemäss Modell
+      fr: Boîtiers et conduites à la position du modèle
+      it: Scatole e condotte nella posizione del modello
+      en: Boxes and lines at the position in the model
+    evidence: photo
+  hold_point:
+    de: Die Bauleitung nimmt die Installationen ab, bevor die zweite Seite geschlossen wird.
+    fr: La direction des travaux réceptionne les installations avant la fermeture du second côté.
+    it: La direzione lavori collauda gli impianti prima della chiusura del secondo lato.
+    en: Site management inspects the services before the second side is closed.
+- id: board-side-b
+  sort_order: 5
+  name:
+    de: Dämmen und zweite Seite beplanken
+    fr: Isoler et parementer le second côté
+    it: Isolare e rivestire il secondo lato
+    en: Insulate and board the second side
+  required_states: [services-installed]
+  produced_states: [wall-closed]
+  trades: [drywall]
+  checklist:
+  - text:
+      de: Hohlraum vollständig gedämmt, ohne Fugen an den Ständern
+      fr: Vide entièrement isolé, sans joints le long des montants
+      it: Intercapedine completamente isolata, senza fessure lungo i montanti
+      en: Cavity fully insulated, no gaps at the studs
+    evidence: photo
+  - text:
+      de: Plattenstösse gegenüber der ersten Seite versetzt
+      fr: Joints de plaques décalés par rapport au premier côté
+      it: Giunti delle lastre sfalsati rispetto al primo lato
+      en: Board joints staggered against the first side
+    evidence: visual
+  tolerances:
+  - measure: flatness
+    description:
+      de: Ebenheit der Oberfläche gemäss Toleranzklasse des Projekts
+      fr: Planéité de la surface selon la classe de tolérance du projet
+      it: Planarità della superficie secondo la classe di tolleranza del progetto
+      en: Surface flatness per the project tolerance class
+  met_requirements:
+  - pragmaticbim:rule/sia-181-003-trennbauteil-mit-anforderung
+- id: firestop
+  sort_order: 6
+  name:
+    de: Durchführungen abschotten
+    fr: Obturer les traversées
+    it: Sigillare i passaggi
+    en: Seal penetrations
+  required_states: [wall-closed]
+  produced_states: [penetrations-sealed]
+  trades: [firestop]
+  added_parts:
+  - element: pragmaticbim:element/architecture-fire-acoustic-seal
+  checklist:
+  - text:
+      de: Jede Durchführung mit dem im Modell gewählten System verschlossen und gekennzeichnet
+      fr: Chaque traversée fermée avec le système choisi dans le modèle et marquée
+      it: Ogni passaggio chiuso con il sistema scelto nel modello e marcato
+      en: Every penetration closed with the system chosen in the model and labelled
+    evidence: photo
+  met_requirements:
+  - pragmaticbim:rule/vkf-15-15-011-durchfuehrungen-abschottung-30min

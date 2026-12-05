@@ -1,0 +1,161 @@
+id: pragmaticbim:construction-method/window-installation-exterior-wall
+code: CM-ARC-WINDOW-EXT-01
+sort_order: 2
+status: active
+jurisdiction:
+- general
+name:
+  de: Fenstermontage in der Aussenwand
+  fr: Pose de fenêtre dans le mur extérieur
+  it: Posa di finestra nella parete esterna
+  en: Window installation in an exterior wall
+definition:
+  de: Setzt ein Aussenfenster in eine vorbereitete Öffnung und schliesst Dämmung, Luftdichtung innen und Wetterschutz aussen an. Luftdichtung und Wetterschutz können parallel laufen.
+  fr: Pose une fenêtre extérieure dans une ouverture préparée et raccorde l'isolation, l'étanchéité à l'air intérieure et la protection contre les intempéries extérieure. Étanchéité à l'air et protection contre les intempéries peuvent être réalisées en parallèle.
+  it: Posa una finestra esterna in un'apertura preparata e raccorda isolamento, tenuta all'aria interna e protezione dalle intemperie esterna. Tenuta all'aria e protezione dalle intemperie possono procedere in parallelo.
+  en: Sets an exterior window into a prepared opening and connects insulation, the inner airtight layer and the outer weather seal. Airtight layer and weather seal can run in parallel.
+result_element: pragmaticbim:element/architecture-window-exterior
+states:
+- id: opening-ready
+  external: true
+  name:
+    de: Fensteröffnung bereit
+    fr: Ouverture de fenêtre prête
+    it: Apertura della finestra pronta
+    en: Window opening ready
+- id: window-fixed
+  name:
+    de: Fenster befestigt
+    fr: Fenêtre fixée
+    it: Finestra fissata
+    en: Window fixed
+- id: joint-insulated
+  name:
+    de: Anschlussfuge gedämmt
+    fr: Joint de raccord isolé
+    it: Giunto di raccordo isolato
+    en: Connection joint insulated
+- id: airtight-layer-connected
+  name:
+    de: Luftdichtung innen angeschlossen
+    fr: Étanchéité à l'air intérieure raccordée
+    it: Tenuta all'aria interna raccordata
+    en: Inner airtight layer connected
+- id: weather-seal-closed
+  name:
+    de: Wetterschutz aussen geschlossen
+    fr: Protection extérieure contre les intempéries fermée
+    it: Protezione esterna dalle intemperie chiusa
+    en: Outer weather seal closed
+- id: window-installed
+  name:
+    de: Fenster eingebaut
+    fr: Fenêtre posée
+    it: Finestra posata
+    en: Window installed
+steps:
+- id: set-and-fix
+  sort_order: 1
+  name:
+    de: Fenster versetzen und befestigen
+    fr: Poser et fixer la fenêtre
+    it: Posare e fissare la finestra
+    en: Set and fix the window
+  required_states: [opening-ready]
+  produced_states: [window-fixed]
+  trades: [windows]
+  added_parts:
+  - element: pragmaticbim:element/architecture-window-exterior
+  checklist:
+  - text:
+      de: Lasten über Tragklötze abgetragen, Befestigung gemäss Herstellerangaben
+      fr: Charges reprises par des cales porteuses, fixation selon les indications du fabricant
+      it: Carichi trasmessi tramite tasselli portanti, fissaggio secondo le indicazioni del produttore
+      en: Loads carried by setting blocks, fixing per the manufacturer's instructions
+    evidence: visual
+  tolerances:
+  - measure: position
+    description:
+      de: Lage in der Öffnung gemäss Toleranzklasse des Projekts
+      fr: Position dans l'ouverture selon la classe de tolérance du projet
+      it: Posizione nell'apertura secondo la classe di tolleranza del progetto
+      en: Position in the opening per the project tolerance class
+  - measure: verticality
+    description:
+      de: Lot und Flucht des Rahmens gemäss Toleranzklasse des Projekts
+      fr: Aplomb et alignement du cadre selon la classe de tolérance du projet
+      it: Piombo e allineamento del telaio secondo la classe di tolleranza del progetto
+      en: Plumb and alignment of the frame per the project tolerance class
+- id: joint-insulation
+  sort_order: 2
+  name:
+    de: Anschlussfuge dämmen
+    fr: Isoler le joint de raccord
+    it: Isolare il giunto di raccordo
+    en: Insulate the connection joint
+  required_states: [window-fixed]
+  produced_states: [joint-insulated]
+  trades: [windows]
+  checklist:
+  - text:
+      de: Fuge umlaufend und ohne Hohlräume gefüllt
+      fr: Joint rempli sur tout le pourtour et sans vides
+      it: Giunto riempito su tutto il perimetro e senza vuoti
+      en: Joint filled all round without voids
+    evidence: visual
+- id: airtight-inside
+  sort_order: 3
+  name:
+    de: Luftdichtung innen anschliessen
+    fr: Raccorder l'étanchéité à l'air intérieure
+    it: Raccordare la tenuta all'aria interna
+    en: Connect the inner airtight layer
+  required_states: [joint-insulated]
+  produced_states: [airtight-layer-connected]
+  trades: [windows]
+  checklist:
+  - text:
+      de: Dichtband umlaufend verklebt, Ecken ohne Falten
+      fr: Bande d'étanchéité collée sur tout le pourtour, angles sans plis
+      it: Nastro di tenuta incollato su tutto il perimetro, angoli senza pieghe
+      en: Sealing tape bonded all round, corners without folds
+    evidence: photo
+  hold_point:
+    de: Die Bauleitung nimmt den Anschluss ab, bevor er durch die Leibung verdeckt wird.
+    fr: La direction des travaux réceptionne le raccord avant qu'il soit recouvert par l'embrasure.
+    it: La direzione lavori collauda il raccordo prima che venga coperto dalla spalletta.
+    en: Site management inspects the connection before the reveal covers it.
+- id: weather-outside
+  sort_order: 4
+  name:
+    de: Wetterschutz aussen schliessen
+    fr: Fermer la protection extérieure contre les intempéries
+    it: Chiudere la protezione esterna dalle intemperie
+    en: Close the outer weather seal
+  required_states: [joint-insulated]
+  produced_states: [weather-seal-closed]
+  trades: [windows]
+  checklist:
+  - text:
+      de: Schlagregendichtung umlaufend, Fensterbank mit Gefälle nach aussen
+      fr: Étanchéité à la pluie battante sur tout le pourtour, tablette avec pente vers l'extérieur
+      it: Tenuta alla pioggia battente su tutto il perimetro, davanzale con pendenza verso l'esterno
+      en: Driving-rain seal all round, sill sloping outwards
+    evidence: photo
+- id: reveal-finish
+  sort_order: 5
+  name:
+    de: Leibung abschliessen und Fenster einstellen
+    fr: Terminer l'embrasure et régler la fenêtre
+    it: Completare la spalletta e regolare la finestra
+    en: Finish the reveal and adjust the window
+  required_states: [airtight-layer-connected, weather-seal-closed]
+  produced_states: [window-installed]
+  trades: [windows]
+  checklist:
+  - text:
+      de: Flügel schliessen ohne Klemmen, Beschläge eingestellt
+      fr: Les vantaux ferment sans coincer, ferrures réglées
+      it: Le ante chiudono senza bloccarsi, ferramenta regolata
+      en: Sashes close without binding, hardware adjusted
+    evidence: sign_off

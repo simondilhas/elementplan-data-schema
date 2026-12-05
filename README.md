@@ -154,6 +154,18 @@ A `Requirement` states "this must be true", aligned 1:1 with `pbs:Requirement` i
 python scripts/generate_shacl.py
 ```
 
+### Construction methods
+
+A `ConstructionMethod` describes how one element type is built, as ordered steps. It plays the role BTLx plays for timber parts: it describes the work, not the result. Plans explain concepts and models coordinate geometry; neither says in which order parts go on, what must be true before a step starts, or from which step on a requirement is met.
+
+- **No geometry, no project values.** A step names the parts it adds (`added_parts`: an `element`, optionally narrowed to a `product` or `component`). Where they sit lives in the model. Lengths, spacings and tolerance classes belong to the project, so one method applies to every element of that type. The closed JSON Schema rejects `geometry`, `parameters` and `placement` fields.
+- **States instead of snapshots.** `states` declares every condition (frame standing, services inspected). Steps list `required_states` and `produced_states`; the states before and after a step replace before/after geometry, which follows from the added parts. A state marked `external` comes from another trade or method (shell dry, opening ready). The step order in the file is one valid order; steps whose states allow it can be swapped or run in parallel.
+- **Checklist and tolerances.** `checklist` holds what the crew checks before a step counts as done, with optional `evidence` (`visual`, `photo`, `measurement`, `test_report`, `sign_off`). `tolerances` name the `measure` (`position`, `verticality`, `flatness`, …); `max_deviation` is set only when it does not depend on the project, with a `source` clause.
+- **Hold points and trades.** `hold_point` names the inspection or release before the next dependent step; `trades` tags who does the step.
+- **Requirements met at a step.** `met_requirements` links the `Requirement` records the built part meets from this step on, such as sound insulation once the wall is closed.
+
+`validate_reference.py` checks that every state a step names is declared, every required state is external or produced by an earlier step, every non-external state is produced, and that elements, products and requirements resolve. One file per method under `construction_methods/`; examples in `examples/construction-methods/`.
+
 ## Solution schema
 
 `schema/solution.linkml.yaml` is the authoring layer next to the requirements: what is designed, or what exists. It imports the Elementplan schema, so every link to a room type, configuration or option points at a real catalog record.
@@ -218,6 +230,7 @@ Open: zone and system kinds are placeholder enums until Elementplan has zone and
 - `scripts/check_solution.py`: checks a solution project folder
 - `examples/solution-dimensions/`: solution-box catalog rows
 - `examples/solutions/`: shared `site/` plus per-solution folders
+- `examples/construction-methods/`: construction methods (drywall partition, window installation)
 - `examples/requirements/`, `examples/regulations/`, `examples/derived-values/`: requirements, the norms they cite, and derived condition values
 - `shacl/patterns/`, `shacl/generated/`: SHACL templates and compiled shapes
 - `scripts/generate_shacl.py`: compiles requirement YAML to SHACL Turtle
@@ -239,6 +252,7 @@ The repository includes a minimal validation pipeline that checks:
 - every example record validates against the compiled JSON Schema with closed classes, so unknown fields fail
 - every scenario has a `scope`; every container lists exactly one use; a `unit` scenario only targets unit types of its uses
 - project goals carry `group`, `uses` and `allows_multiple`, levels carry `exclusive`, uses carry `typical_levels` and `reference_quantity`; picking two levels of a single-choice goal, or an exclusive level with another, fails project validation
+- construction methods validate against the closed JSON Schema and their step states resolve in order
 - equipment and openings reference existing components, room types, goal levels and options, and each `connects_to` sets exactly one target
 
 Run the check locally with:
@@ -255,6 +269,7 @@ To check a pragmaticBIM-reference checkout against this schema:
 ```bash
 python scripts/validate_reference.py ../pragmaticBIM-reference                 # room_types, usage_scenarios, components
 python scripts/validate_reference.py ../pragmaticBIM-reference uses project_goals  # any dataset collection
+python scripts/validate_reference.py ../pragmaticBIM-reference construction_methods  # states, steps, links
 ```
 
 It also reports container room types that list more than one use, which the generated JSON Schema cannot express.
