@@ -41,6 +41,7 @@ FOLDERS = {
     "requirements": "requirements",
     "regulations": "regulations",
     "workflows": "workflows",
+    "construction_methods": "construction-methods",
 }
 DEFAULT = ("room_types", "usage_scenarios", "components", "product_sheets")
 
