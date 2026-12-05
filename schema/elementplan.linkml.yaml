@@ -186,11 +186,25 @@ enums:
       straightness:
         description: Deviation of an edge or axis from a straight line (Geradheit).
       level:
-        description: Deviation from the nominal height (Höhenlage).
+        description: Deviation from the nominal height (Höhenlage). Alias of levelness.
+      levelness:
+        description: Deviation from the nominal height or plane (Ebenheit der Höhenlage).
       dimension:
         description: Deviation from a nominal length, width or thickness (Masshaltigkeit).
       angle:
         description: Deviation from a nominal angle, e.g. a right angle at a corner (Winkligkeit).
+      alignment:
+        description: Deviation from the set-out grid or axis (Flucht / Ausrichtung).
+      opening-position:
+        description: Deviation of an opening from its set-out position.
+      joint-width:
+        description: Deviation of a joint from its nominal width.
+      concrete-cover:
+        description: Deviation of reinforcement cover from the nominal value.
+      slope:
+        description: Deviation from a nominal fall or pitch.
+      device-position:
+        description: Deviation of a device or terminal from its set-out position.
 
   InspectionPointKindEnum:
     description: How strongly an inspection point stops the next step.
@@ -1640,16 +1654,18 @@ classes:
 
   ConstructionMethod:
     description: >-
-      How one element is built on site: an ordered list of steps, each moving
-      the work from one construction state to the next. result names the
-      element the finished method delivers. A step requires states and
-      produces states. Every state a step requires is either produced by an
-      earlier step of the same method or listed in preconditions, which hold
-      the states other work must have reached before the method starts (e.g.
-      rough-construction-dry). States produced by the method can be required
-      by other methods, so methods of different trades chain without naming
-      each other. A catalog template: progress on a placed element is not
-      stored here. Distinct from Workflow, which is a BIM use case.
+      How a product class is built on site: an ordered list of steps, each
+      moving the work from one construction state to the next. product names
+      the primary product class; result names the element(s) the finished
+      method delivers (empty when the reference has no element yet). trade is
+      the leading trade. A step requires states and produces states. Every
+      state a step requires is either produced by an earlier step of the same
+      method or listed in preconditions, which hold the states other work must
+      have reached before the method starts (e.g. rough-construction-dry).
+      States produced by the method can be required by other methods, so
+      methods of different trades chain without naming each other. A catalog
+      template: progress on a placed element is not stored here. Distinct from
+      Workflow, which is a BIM use case.
     slots:
       - id
       - code
@@ -1665,19 +1681,40 @@ classes:
     slot_usage:
       id:
         pattern: "^pragmaticbim:method/[a-z0-9-]+$"
+      code:
+        required: true
+      name:
+        required: true
+      description:
+        required: true
+      status:
+        required: true
     attributes:
+      product:
+        range: ProductSheet
+        inlined: false
+        required: true
+        description: Primary product class the method builds (also listed in a step's adds_products).
+      trade:
+        range: string
+        required: true
+        pattern: "^[a-z][a-z0-9-]*$"
+        description: Leading trade that owns the method.
       result:
         range: Element
         inlined: false
-        required: true
-        description: Element the finished method delivers.
+        multivalued: true
+        description: >-
+          Elements the finished method delivers. Empty when the reference has
+          no matching element yet.
       preconditions:
         range: string
         multivalued: true
         pattern: "^[a-z][a-z0-9-]*$"
         description: >-
           Construction states other work must have reached before the first
-          step starts. Not produced by this method.
+          step starts. Not produced by this method. Tokens are defined in
+          construction-methods/_site-gates.yaml.
       steps:
         range: MethodStep
         multivalued: true
