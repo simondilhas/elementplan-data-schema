@@ -1,0 +1,85 @@
+id: pragmaticbim:method/drywall-partition-single-stud
+code: CM-DRY-SS
+sort_order: 1
+status: wip
+name:
+  de: Leichtbauwand, Einfachständerwerk
+  en: Drywall partition, single stud frame
+description:
+  de: Nichttragende Trennwand aus Metallständerwerk, beidseitig beplankt, Hohlraum gedämmt.
+  en: Non-load-bearing partition on a metal stud frame, boarded on both sides, cavity insulated.
+jurisdiction:
+- ch
+result: pragmaticbim:element/architecture-wall-interior
+preconditions:
+- rough-construction-dry
+steps:
+- key: frame
+  name:
+    de: Ständerwerk stellen
+    en: Erect frame
+  requires: [rough-construction-dry]
+  adds_products: [pragmaticbim:product/swp-drywall]
+  produces: [frame-standing]
+  checklist:
+  - de: UW-Profile mit Trennstreifen an Boden und Decke befestigt.
+    en: Tracks fixed to floor and ceiling with decoupling strip.
+  - de: CW-Profile in die UW-Profile gestellt, Türpfosten verstärkt.
+    en: Studs fixed in the tracks, door studs reinforced.
+  tolerances:
+  - kind: verticality
+
+- key: reinforcement
+  name:
+    de: Verstärkungen einbauen
+    en: Install reinforcement
+  requires: [frame-standing]
+  adds_elements: [pragmaticbim:element/architecture-drywall-reinforcement]
+  produces: [reinforcement-installed]
+  checklist:
+  - de: Verstärkung hinter jedem wandhängenden Objekt im Modell.
+    en: Reinforcement behind every wall-hung fixture in the model.
+
+- key: board-side-a
+  name:
+    de: Seite A beplanken
+    en: Board side A
+  requires: [reinforcement-installed]
+  produces: [side-a-closed]
+
+- key: services
+  name:
+    de: Installationen einlegen
+    en: Install services
+  requires: [side-a-closed]
+  trades: [electrical, plumbing]
+  produces: [services-installed]
+  inspection:
+    kind: hold
+    description:
+      de: Installationen vor dem Schliessen abgenommen.
+      en: Services inspected before closing.
+
+- key: board-side-b
+  name:
+    de: Dämmen und Seite B beplanken
+    en: Insulate and board side B
+  requires: [services-installed]
+  produces: [wall-closed]
+  checklist:
+  - de: Hohlraum gedämmt, keine Fugen an den Ständern.
+    en: Cavity filled with insulation, no gaps at the studs.
+  - de: Plattenstösse gegenüber Seite A versetzt.
+    en: Board joints staggered against side A.
+  tolerances:
+  - kind: flatness
+  meets: [pragmaticbim:requirement/sia-181-003]
+
+- key: firestop
+  name:
+    de: Durchdringungen abschotten
+    en: Seal penetrations
+  requires: [wall-closed]
+  adds_elements: [pragmaticbim:element/architecture-fire-acoustic-seal]
+  produces: [penetrations-sealed]
+  meets: [pragmaticbim:requirement/vkf-15-15-011]

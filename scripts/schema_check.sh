@@ -1499,7 +1499,7 @@ folders = {
     "requirements": "requirements", "regulations": "regulations", "derived_values": "derived-values",
     "workflows": "workflows", "valuesets": "values",
     "elements": "elements", "components": "components",
-    "product_sheets": "product-sheets",
+    "product_sheets": "product-sheets", "construction_methods": "construction-methods",
 }
 dataset = {
     slot: [yaml.safe_load(path.read_text(encoding="utf-8")) for path in sorted(Path("examples", folder).glob("*.yaml"))]

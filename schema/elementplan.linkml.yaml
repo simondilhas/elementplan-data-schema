@@ -176,6 +176,34 @@ enums:
       passage: {}
       clearance: {}
 
+  ToleranceKindEnum:
+    description: Geometric property a construction tolerance limits.
+    permissible_values:
+      verticality:
+        description: Deviation from plumb (Lotabweichung).
+      flatness:
+        description: Deviation of a surface from a straight edge (Ebenheit).
+      straightness:
+        description: Deviation of an edge or axis from a straight line (Geradheit).
+      level:
+        description: Deviation from the nominal height (Höhenlage).
+      dimension:
+        description: Deviation from a nominal length, width or thickness (Masshaltigkeit).
+      angle:
+        description: Deviation from a nominal angle, e.g. a right angle at a corner (Winkligkeit).
+
+  InspectionPointKindEnum:
+    description: How strongly an inspection point stops the next step.
+    permissible_values:
+      hold:
+        description: >-
+          Work stops until the inspection is released; the next step must not
+          start before.
+      witness:
+        description: >-
+          The inspector is notified and may attend; work continues if nobody
+          comes.
+
   ComponentHostEnum:
     description: What a component rests on or cuts.
     permissible_values:
@@ -1144,6 +1172,13 @@ slots:
       Data sheets for abstract product classes. The class itself (notation,
       label, definition, hierarchy, crosswalks) is named in the pragmatic BIM
       data contract; the sheet adds name, tender text and application notes.
+  construction_methods:
+    multivalued: true
+    range: ConstructionMethod
+    inlined_as_list: true
+    description: >-
+      Procedures that build one element on site, as ordered steps linked by
+      construction states. One file per method under construction-methods/.
   product_classification:
     range: Classification
     inlined: true
@@ -1283,6 +1318,7 @@ classes:
       - elements
       - components
       - product_sheets
+      - construction_methods
     slot_usage:
       uses:
         inlined: true
@@ -1601,6 +1637,154 @@ classes:
         required: true
       tender_text:
         required: true
+
+  ConstructionMethod:
+    description: >-
+      How one element is built on site: an ordered list of steps, each moving
+      the work from one construction state to the next. result names the
+      element the finished method delivers. A step requires states and
+      produces states. Every state a step requires is either produced by an
+      earlier step of the same method or listed in preconditions, which hold
+      the states other work must have reached before the method starts (e.g.
+      rough-construction-dry). States produced by the method can be required
+      by other methods, so methods of different trades chain without naming
+      each other. A catalog template: progress on a placed element is not
+      stored here. Distinct from Workflow, which is a BIM use case.
+    slots:
+      - id
+      - code
+      - sort_order
+      - status
+      - name
+      - description
+      - jurisdiction
+      - edition
+      - valid_from
+      - valid_until
+      - comment
+    slot_usage:
+      id:
+        pattern: "^pragmaticbim:method/[a-z0-9-]+$"
+    attributes:
+      result:
+        range: Element
+        inlined: false
+        required: true
+        description: Element the finished method delivers.
+      preconditions:
+        range: string
+        multivalued: true
+        pattern: "^[a-z][a-z0-9-]*$"
+        description: >-
+          Construction states other work must have reached before the first
+          step starts. Not produced by this method.
+      steps:
+        range: MethodStep
+        multivalued: true
+        inlined_as_list: true
+        required: true
+        minimum_cardinality: 1
+        description: Steps in execution order. The order must agree with requires and produces.
+
+  MethodStep:
+    description: >-
+      One step of a construction method. key identifies the step within its
+      method; it is not a catalog id. adds_elements and adds_products name
+      what the step installs beyond the method's result element. meets lists
+      the requirements the step's output is checked against.
+    attributes:
+      key:
+        identifier: true
+        range: string
+        pattern: "^[a-z][a-z0-9-]*$"
+      name:
+        range: LocalizedText
+      requires:
+        range: string
+        multivalued: true
+        pattern: "^[a-z][a-z0-9-]*$"
+        description: >-
+          Construction states that must exist before the step starts:
+          produced by an earlier step or listed in the method's
+          preconditions.
+      produces:
+        range: string
+        multivalued: true
+        required: true
+        minimum_cardinality: 1
+        pattern: "^[a-z][a-z0-9-]*$"
+        description: Construction states that exist once the step is done. Unique within the method.
+      adds_elements:
+        range: Element
+        multivalued: true
+        inlined: false
+        description: Further elements the step installs (e.g. reinforcement, fire and acoustic seals).
+      adds_products:
+        range: ProductSheet
+        multivalued: true
+        inlined: false
+        description: Product classes the step installs.
+      trades:
+        range: string
+        multivalued: true
+        pattern: "^[a-z][a-z0-9-]*$"
+        description: >-
+          Trades that do the step when it is not the method's own trade
+          (e.g. electrical, plumbing).
+      checklist:
+        range: LocalizedText
+        multivalued: true
+        inlined_as_list: true
+        description: Execution checks, one statement per item, true when the step is done right.
+      tolerances:
+        range: StepTolerance
+        multivalued: true
+        inlined_as_list: true
+      inspection:
+        range: InspectionPoint
+        inlined: true
+        description: Inspection after the step and before any step that requires its states.
+      meets:
+        range: Requirement
+        multivalued: true
+        inlined: false
+        description: Requirements the work is checked against once the step is done.
+
+  StepTolerance:
+    description: >-
+      Allowed geometric deviation after a step. Give max_deviation with
+      reference_length (e.g. 3 mm over 2 m), or cite the tolerance class of a
+      regulation without numbers.
+    attributes:
+      kind:
+        range: ToleranceKindEnum
+        required: true
+      max_deviation:
+        range: float
+        minimum_value: 0
+        description: Largest allowed deviation in millimetres.
+      reference_length:
+        range: float
+        minimum_value: 0
+        description: Measuring length in metres the deviation refers to. Omit for an absolute deviation.
+      regulation:
+        range: Regulation
+        inlined: false
+        description: Norm that defines the tolerance (e.g. SIA 414/2).
+      tolerance_class:
+        range: string
+        description: Class or row of that norm (e.g. a flatness class).
+
+  InspectionPoint:
+    description: Inspection between a step and the steps that depend on it.
+    attributes:
+      kind:
+        range: InspectionPointKindEnum
+        required: true
+      description:
+        range: LocalizedText
+        required: true
+        description: What is inspected before the work goes on.
 
   ComponentParameter:
     description: One nominal dimension of a component, keyed by its name (width, depth, height, clear_width, ...).
