@@ -75,17 +75,8 @@ steps:
     evidence: visual
   tolerances:
   - measure: position
-    description:
-      de: Lage in der Öffnung gemäss Toleranzklasse des Projekts
-      fr: Position dans l'ouverture selon la classe de tolérance du projet
-      it: Posizione nell'apertura secondo la classe di tolleranza del progetto
-      en: Position in the opening per the project tolerance class
   - measure: verticality
-    description:
-      de: Lot und Flucht des Rahmens gemäss Toleranzklasse des Projekts
-      fr: Aplomb et alignement du cadre selon la classe de tolérance du projet
-      it: Piombo e allineamento del telaio secondo la classe di tolleranza del progetto
-      en: Plumb and alignment of the frame per the project tolerance class
+  - measure: alignment
 - id: joint-insulation
   sort_order: 2
   name:

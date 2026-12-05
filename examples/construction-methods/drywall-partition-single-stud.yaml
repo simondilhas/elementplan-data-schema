@@ -90,17 +90,7 @@ steps:
     evidence: visual
   tolerances:
   - measure: position
-    description:
-      de: Lage der Wandachse gemäss Toleranzklasse des Projekts
-      fr: Position de l'axe de la paroi selon la classe de tolérance du projet
-      it: Posizione dell'asse della parete secondo la classe di tolleranza del progetto
-      en: Position of the wall axis per the project tolerance class
   - measure: verticality
-    description:
-      de: Lot der Ständer gemäss Toleranzklasse des Projekts
-      fr: Aplomb des montants selon la classe de tolérance du projet
-      it: Piombo dei montanti secondo la classe di tolleranza del progetto
-      en: Plumb of the studs per the project tolerance class
 - id: reinforcement
   sort_order: 2
   name:
@@ -184,11 +174,6 @@ steps:
     evidence: visual
   tolerances:
   - measure: flatness
-    description:
-      de: Ebenheit der Oberfläche gemäss Toleranzklasse des Projekts
-      fr: Planéité de la surface selon la classe de tolérance du projet
-      it: Planarità della superficie secondo la classe di tolleranza del progetto
-      en: Surface flatness per the project tolerance class
   met_requirements:
   - pragmaticbim:rule/sia-181-003-trennbauteil-mit-anforderung
 - id: firestop
