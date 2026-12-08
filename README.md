@@ -130,6 +130,57 @@ Uppercase is invalid. Do not mix `general` with codes.
 
 **Construction methods (`ConstructionMethod`)** describe how a product class is built on site: an ordered list of steps with required and produced construction states, checklists, tolerances, hold points and requirement links. The id is `pragmaticbim:method/` plus an English kebab slug. `product` is the primary product sheet, `trade` the leading trade, `result` the element(s) delivered (may be empty), and `preconditions` are shared site gates defined in the Reference as `construction-methods/_site-gates.yaml`. Step detail lives only in the Reference; the [data contract](https://schema.pragmaticbim.ch/classification/construction-method.html) publishes the generated SKOS index and product/element mappings.
 
+**Construction details (`ConstructionDetail`)** describe a standard detail at the interface between elements as a parametric 2D section that a solver can draw. See [Construction details](#construction-details).
+
+### Construction details
+
+One record is one detail type (`detail_type`, a `DT-*` notation of the data contract) with one combination of product classes. The record holds no drawing. It states which items exist, where their edges lie relative to each other, and which items fulfil each function.
+
+| Block | Content |
+| --- | --- |
+| `view` | Cut (`vertical` or `horizontal`), scale and visible window |
+| `parameters` | Lengths a project may change, with default, min and max |
+| `assemblies` | Layered elements that run through the section: wall, cladding, slab, roof |
+| `parts` | Single pieces at the junction: `block`, `polygon`, `sheet`, `fixing` |
+| `functions` | Per interface function (`IFN-*`), the items that fulfil it, in order |
+| `dimensions` | Dimensions to draw, with optional `min`, `max` and `requirement` |
+
+```yaml
+parameters:
+  insulation_thickness: {default: 0.16, min: 0.10, max: 0.24, unit: m}
+assemblies:
+- key: cladding
+  element: pragmaticbim:element/architecture-wall-cladding-exterior
+  product: pragmaticbim:product/facp-render-etics-wdvs
+  run: y                      # layers are stacked left to right
+  right: wall.left            # position relative to another assembly
+  bottom: view.bottom         # continues beyond the drawing
+  top: wall.top
+  layers:
+  - {key: render, material: render, thickness: 0.01}
+  - {key: insulation, material: insulation, thickness: insulation_thickness}
+functions:
+- {function: IFN-AIRTIGHT, path: [wall.plaster, inner_tape, frame]}
+```
+
+Rules:
+
+- **Axes.** `x` runs to the right and `y` up, in metres. The exterior is on the left. The record chooses its origin.
+- **Expressions.** A position is a number or a sum of numbers, parameter names and edges: `frame.left + 0.015`, `wall.top + joint`. Put a space on both sides of `+` and `-`. Edges are `left`, `right`, `bottom` and `top` of `view`, an assembly, a layer (`wall.masonry.right`) or a block. There is no multiplication, and circular references are errors, so every record has exactly one solution.
+- **Assemblies.** `run: y` stacks layers from left to right and needs `bottom`, `top` and one of `left` or `right`. `run: x` stacks layers from top to bottom and needs `left`, `right` and one of `bottom` or `top`. A layer may end earlier or later than its assembly by setting its own edge in the run direction.
+- **Members.** A layer with studs, rafters or battens names the infill as `material` and adds `members` with `material`, `width`, `spacing` and `edge_at`, the left or bottom edge of one member. They repeat in both directions. Give `members` only when the section cuts across them. Address them as `wall.frame.members`.
+- **Overlaps.** Solid items must not overlap. An item that displaces another one names it in `cuts`. Sheets and fixings may cross other items.
+- **Function paths.** Each item in a path must touch the next one, within 1 mm. `air` cannot fulfil a function.
+- **Materials** are drawing tokens for hatch and colour, shared with `products/_build-ups.yaml` in the Reference. The product class carries the specification.
+
+`scripts/detail_solver.py` resolves and checks a record. `scripts/draw_detail.py` draws it to scale as SVG and is the reference for other solvers:
+
+```bash
+python scripts/draw_detail.py examples/construction-details/window-sill-masonry-etics.yaml sill.svg --set insulation_thickness=0.24
+```
+
+Not covered yet: hollow steel profiles, curves, 3D corners, and several product variants in one record.
+
 **Phases** are pickable catalogs (`Phase`): SIA codes, abstract stages, or other schemes, each with ordered `values` and nested milestones. **PhaseMapping** relates two catalogs (e.g. SIA → abstract) for display and phase-picker translation via `phases` and `milestones` source→target entries.
 
 **Milestones** belong to a **Phase** (`Phase.milestones`): delivery moments with `kind` `B` (beginning), `M` (mid), or `E` (end), an optional `date`, and a phase code. Models and documents reference them only via `scheduled_milestones` ids (no `milestones:` block inside the container YAML). Attribute `needed_in_phases` and Element `needed_for_models` stay phase codes (when an attribute/element is required), distinct from when a container is delivered.
