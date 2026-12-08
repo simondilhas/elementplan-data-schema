@@ -171,7 +171,8 @@ Rules:
 - **Members.** A layer with studs, rafters or battens names the infill as `material` and adds `members` with `material`, `width`, `spacing` and `edge_at`, the left or bottom edge of one member. They repeat in both directions. Give `members` only when the section cuts across them. Address them as `wall.frame.members`.
 - **Overlaps.** Solid items must not overlap. An item that displaces another one names it in `cuts`. Sheets and fixings may cross other items.
 - **Function paths.** Each item in a path must touch the next one, within 1 mm. `air` cannot fulfil a function.
-- **Materials** are drawing tokens for hatch and colour, shared with `products/_build-ups.yaml` in the Reference. The product class carries the specification.
+- **Materials** are drawing tokens for hatch and colour, shared with `products/_build-ups.yaml` in the Reference. They are not a classification.
+- **Product classes.** `product_class` on a layer, member or part names its own product class in the data contract, such as `FaCP-RENDER-ETICS-INS` for the insulation of an external insulation system or `JTP-SCREW` for a screw. The contract maps these classes to material and KBOB rows. `product` on the assembly links the product sheet of the whole component. An item without a class is reported; with status `active` it is an error. `validate_reference.py --contract PATH` also reports classes that are unknown or deprecated in a checkout of the data contract.
 
 `scripts/detail_solver.py` resolves and checks a record. `scripts/draw_detail.py` draws it to scale as SVG and is the reference for other solvers:
 
