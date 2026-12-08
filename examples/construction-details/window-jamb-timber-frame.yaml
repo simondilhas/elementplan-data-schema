@@ -1,0 +1,151 @@
+id: pragmaticbim:detail/window-jamb-timber-frame
+code: DET-WINDOW-JAMB-TIMBER-FRAME
+sort_order: 4
+status: wip
+name:
+  de: Fensterleibung, Holzrahmenbau mit hinterlüfteter Holzfassade
+  en: Window jamb, timber frame with ventilated timber cladding
+detail_type: DT-WALL-EXT-X-WINDOW-JAMB
+comment: Example of the language. Dimensions are illustrative and not taken from a norm.
+# Origin: outer face of the wind barrier, edge of the rough opening. The wall lies below, the window above.
+view: {cut: horizontal, scale: 10, left: -0.12, right: frame_depth + 0.22, bottom: -stud_spacing - 0.20, top: 0.30}
+parameters:
+  frame_depth: {default: 0.20, min: 0.16, max: 0.30, unit: m}
+  stud_width: {default: 0.06, min: 0.045, max: 0.08, unit: m}
+  stud_spacing: {default: 0.625, min: 0.40, max: 0.80, unit: m}
+  joint: {default: 0.015, min: 0.01, max: 0.02, unit: m}
+assemblies:
+- key: wall
+  element: pragmaticbim:element/architecture-wall-exterior
+  product: pragmaticbim:product/swp-timber-frame
+  run: y
+  left: 0
+  bottom: view.bottom
+  top: 0
+  layers:
+  - {key: wind_barrier, material: membrane, thickness: 0.001, name: {de: Winddichtung, en: Wind barrier}}
+  - {key: sheathing, material: board, thickness: 0.015, name: {de: Beplankung aussen, en: Outer sheathing}}
+  - key: frame
+    material: insulation
+    thickness: frame_depth
+    members:
+      material: timber
+      name: {de: Ständer, en: Stud}
+      width: stud_width
+      spacing: stud_spacing
+      edge_at: wall.top - stud_width
+  - {key: airtight_board, material: board, thickness: 0.015, name: {de: Luftdichte Platte, en: Airtight board}}
+  - {key: service_cavity, material: insulation, thickness: 0.05, name: {de: Gedämmte Installationsebene, en: Insulated service cavity}}
+  - {key: lining, material: gypsum, thickness: 0.015, name: {de: Innenbekleidung, en: Interior lining}}
+- key: cladding
+  element: pragmaticbim:element/architecture-wall-cladding-exterior
+  product: pragmaticbim:product/facp-timber-ventilated
+  run: y
+  right: wall.left
+  bottom: view.bottom
+  top: wall.top
+  layers:
+  - {key: boards, material: timber, thickness: 0.022, name: {de: Holzschalung, en: Timber boarding}}
+  - key: gap
+    material: air
+    thickness: 0.03
+    name: {de: Hinterlüftung, en: Ventilation gap}
+    members:
+      material: timber
+      name: {de: Lattung, en: Batten}
+      width: stud_width
+      spacing: stud_spacing
+      edge_at: wall.top - stud_width
+parts:
+- key: window_frame
+  name: {de: Fensterrahmen, en: Window frame}
+  kind: block
+  material: timber
+  element: pragmaticbim:element/architecture-window-exterior
+  product: pragmaticbim:product/wicp-wood-metal
+  left: wall.left + 0.05
+  right: wall.left + 0.13
+  bottom: wall.top + joint
+  top: wall.top + joint + 0.08
+- key: sash
+  name: {de: Flügelrahmen, en: Sash}
+  kind: block
+  material: timber
+  element: pragmaticbim:element/architecture-window-exterior
+  left: window_frame.left + 0.015
+  right: window_frame.right + 0.01
+  bottom: window_frame.top
+  top: window_frame.top + 0.07
+- key: glazing
+  name: {de: Verglasung, en: Glazing}
+  kind: block
+  material: glass
+  element: pragmaticbim:element/architecture-window-exterior
+  left: sash.left + 0.015
+  right: sash.right - 0.02
+  bottom: sash.top
+  top: view.top
+- key: joint_insulation
+  name: {de: Fugendämmung, en: Joint insulation}
+  kind: block
+  material: foam
+  left: window_frame.left
+  right: window_frame.right
+  bottom: wall.top
+  top: window_frame.bottom
+- key: outer_reveal
+  name: {de: Leibungsbrett aussen, en: Outer reveal board}
+  kind: block
+  material: timber
+  element: pragmaticbim:element/architecture-wall-cladding-exterior
+  left: cladding.left
+  right: window_frame.left
+  bottom: wall.top
+  top: wall.top + 0.027
+- key: inner_reveal
+  name: {de: Leibungsbekleidung innen, en: Inner reveal lining}
+  kind: block
+  material: gypsum
+  element: pragmaticbim:element/architecture-wall-cladding-interior
+  left: window_frame.right
+  right: wall.right
+  bottom: wall.top
+  top: wall.top + 0.025
+- key: outer_tape
+  name: {de: Winddichtes Anschlussband, en: Windtight tape}
+  kind: sheet
+  material: membrane
+  thickness: 0.001
+  path:
+  - {x: wall.left, y: wall.top}
+  - {x: window_frame.left, y: wall.top}
+  - {x: window_frame.left, y: window_frame.bottom + 0.01}
+- key: inner_tape
+  name: {de: Luftdichtes Anschlussband, en: Airtight tape}
+  kind: sheet
+  material: membrane
+  thickness: 0.001
+  path:
+  - {x: window_frame.right, y: window_frame.bottom + 0.01}
+  - {x: window_frame.right, y: wall.top}
+  - {x: wall.airtight_board.right, y: wall.top}
+- key: screw
+  name: {de: Rahmenschraube, en: Frame screw}
+  kind: fixing
+  material: steel
+  thickness: 0.007
+  path:
+  - {x: window_frame.left + 0.045, y: window_frame.top}
+  - {x: window_frame.left + 0.045, y: wall.top - 0.04}
+functions:
+- {function: IFN-LOAD, path: [window_frame, screw, wall.frame.members]}
+- {function: IFN-THERMAL, path: [wall.frame, wall.frame.members, joint_insulation, window_frame, sash, glazing]}
+- {function: IFN-AIRTIGHT, path: [wall.airtight_board, inner_tape, window_frame, sash, glazing]}
+- {function: IFN-WATER, path: [cladding.boards, outer_reveal, window_frame]}
+- {function: IFN-WATER, path: [wall.wind_barrier, outer_tape, window_frame]}
+- {function: IFN-SOUND, path: [wall.frame.members, joint_insulation, window_frame]}
+- {function: IFN-MOVEMENT, path: [wall.frame.members, joint_insulation, window_frame]}
+dimensions:
+- {axis: x, from: wall.frame.left, to: wall.frame.right}
+- {axis: y, from: wall.top - stud_width - stud_spacing, to: wall.top - stud_width, name: {de: Achsmass, en: Spacing}}
+- {axis: y, from: wall.top, to: window_frame.bottom, min: 0.01, max: 0.02, name: {de: Fuge, en: Joint}}

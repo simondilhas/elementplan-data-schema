@@ -1624,6 +1624,19 @@ for label, expected, change in (
         raise SystemExit(f"Compiled JSON Schema must accept the test detail with {label}.")
     if not any(expected in message for message in detail_errors(record)):
         raise SystemExit(f"Detail check must report {label}.")
+jamb = next(r for r in dataset["construction_details"] if r["id"].endswith("/window-jamb-timber-frame"))
+for label, expected, change in (
+    ("members wider than their spacing", "spacing must exceed", {"spacing": 0.05}),
+    ("a layer without members in it", "no member lies within", {"edge_at": "wall.top", "spacing": 5}),
+):
+    record = copy.deepcopy(jamb)
+    next(l for a in record["assemblies"] if a["key"] == "wall" for l in a["layers"] if l["key"] == "frame")["members"].update(change)
+    if not is_valid("construction_details", record) or not any(expected in message for message in detail_errors(record)):
+        raise SystemExit(f"Detail check must report {label}.")
+record = copy.deepcopy(jamb)
+record["functions"].append({"function": "IFN-THERMAL", "path": ["cladding.gap"]})
+if not any("is air" in message for message in detail_errors(record)):
+    raise SystemExit("Detail check must report a function fulfilled by air.")
 for label, change in (
     ("unknown material", lambda r, p: p["frame"].update(material="wood")),
     ("malformed expression", lambda r, p: p["frame"].update(left="wall.left * 2")),

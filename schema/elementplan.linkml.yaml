@@ -67,7 +67,7 @@ enums:
     description: >-
       Drawing materials; they select hatch and colour. Same tokens as the
       palette of products/_build-ups.yaml in the Reference, plus mortar, foam
-      and sealant for joints.
+      and sealant for joints and air for gaps.
     permissible_values:
       concrete: {}
       lightweight_concrete: {}
@@ -97,6 +97,8 @@ enums:
       mortar: {}
       foam: {}
       sealant: {}
+      air:
+        description: Ventilation gap or cavity. Cannot fulfil a function.
   MilestoneKindEnum:
     permissible_values:
       B: {}
@@ -2056,7 +2058,7 @@ classes:
       cuts:
         range: string
         multivalued: true
-        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*(\\.members)?)?$"
         description: Items this assembly displaces where they overlap. Any other overlap is an error.
 
   DetailLayer:
@@ -2080,6 +2082,10 @@ classes:
         range: ProductSheet
         inlined: false
         description: Product class of the layer when it differs from the assembly.
+      members:
+        range: DetailMembers
+        inlined: true
+        description: Studs, rafters or battens cut across by the section. material is then the infill between them.
       thickness:
         required: true
         range: Any
@@ -2111,6 +2117,43 @@ classes:
           - range: float
           - range: string
             pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+
+  DetailMembers:
+    description: >-
+      Members repeated along the run of a layer, as deep as the layer. Only for
+      members the section cuts across; omit them when they run parallel to the
+      cut, for example studs in a vertical section between two studs. Addressed
+      as assembly.layer.members in function paths and cuts.
+    attributes:
+      material:
+        range: DetailMaterialEnum
+        required: true
+      name:
+        range: LocalizedText
+        inlined: true
+      width:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      spacing:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+        description: Distance from one member to the next, centre to centre.
+      edge_at:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+        description: Left edge (run x) or bottom edge (run y) of one member. The others follow in both directions.
 
   DetailPart:
     description: Single piece at the junction. A block uses the four edges; the other kinds use path.
@@ -2176,7 +2219,7 @@ classes:
       cuts:
         range: string
         multivalued: true
-        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*(\\.members)?)?$"
         description: Items this part displaces where they overlap. Any other overlap is an error.
 
   DetailPoint:
@@ -2211,7 +2254,7 @@ classes:
         multivalued: true
         required: true
         minimum_cardinality: 1
-        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*(\\.members)?)?$"
         description: Part keys, or assembly and layer key joined by a dot.
 
   DetailDimension:

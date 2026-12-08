@@ -168,8 +168,9 @@ Rules:
 - **Axes.** `x` runs to the right and `y` up, in metres. The exterior is on the left. The record chooses its origin.
 - **Expressions.** A position is a number or a sum of numbers, parameter names and edges: `frame.left + 0.015`, `wall.top + joint`. Put a space on both sides of `+` and `-`. Edges are `left`, `right`, `bottom` and `top` of `view`, an assembly, a layer (`wall.masonry.right`) or a block. There is no multiplication, and circular references are errors, so every record has exactly one solution.
 - **Assemblies.** `run: y` stacks layers from left to right and needs `bottom`, `top` and one of `left` or `right`. `run: x` stacks layers from top to bottom and needs `left`, `right` and one of `bottom` or `top`. A layer may end earlier or later than its assembly by setting its own edge in the run direction.
+- **Members.** A layer with studs, rafters or battens names the infill as `material` and adds `members` with `material`, `width`, `spacing` and `edge_at`, the left or bottom edge of one member. They repeat in both directions. Give `members` only when the section cuts across them. Address them as `wall.frame.members`.
 - **Overlaps.** Solid items must not overlap. An item that displaces another one names it in `cuts`. Sheets and fixings may cross other items.
-- **Function paths.** Each item in a path must touch the next one, within 1 mm.
+- **Function paths.** Each item in a path must touch the next one, within 1 mm. `air` cannot fulfil a function.
 - **Materials** are drawing tokens for hatch and colour, shared with `products/_build-ups.yaml` in the Reference. The product class carries the specification.
 
 `scripts/detail_solver.py` resolves and checks a record. `scripts/draw_detail.py` draws it to scale as SVG and is the reference for other solvers:
@@ -178,7 +179,7 @@ Rules:
 python scripts/draw_detail.py examples/construction-details/window-sill-masonry-etics.yaml sill.svg --set insulation_thickness=0.24
 ```
 
-Not covered yet: repeating members within a layer (studs, rafters), curves, 3D corners, and several product variants in one record.
+Not covered yet: hollow steel profiles, curves, 3D corners, and several product variants in one record.
 
 **Phases** are pickable catalogs (`Phase`): SIA codes, abstract stages, or other schemes, each with ordered `values` and nested milestones. **PhaseMapping** relates two catalogs (e.g. SIA → abstract) for display and phase-picker translation via `phases` and `milestones` source→target entries.
 

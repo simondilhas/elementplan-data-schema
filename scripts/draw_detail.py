@@ -48,6 +48,7 @@ MATERIALS = {
     "mortar": ("#cfcac2", "dots", "Mörtel", "Mortar"),
     "foam": ("#f6dfa0", "cross", "Schaum", "Foam"),
     "sealant": ("#7a6f9b", None, "Dichtstoff", "Sealant"),
+    "air": ("#ffffff", None, "Luftraum", "Air gap"),
 }
 PATTERNS = """<pattern id="diagonal" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V3" stroke="#555" stroke-width=".2"/></pattern>
 <pattern id="cross" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0L4 4M4 0L0 4" stroke="#a08c3c" stroke-width=".15"/></pattern>
@@ -78,7 +79,7 @@ def render(solved: Solved, lang: str = "de") -> str:
     out: list[str] = []
     window = box(view["left"], view["bottom"], view["right"], view["top"])
     beyond = 1.0 / k * 2
-    order = {"layer": 0, "block": 1, "polygon": 1, "sheet": 2, "fixing": 3}
+    order = {"layer": 0, "members": 0, "block": 1, "polygon": 1, "sheet": 2, "fixing": 3}
     for item in sorted(solved.items.values(), key=lambda i: order[i.kind]):
         fill, hatch = MATERIALS[item.material][:2]
         thin = item.kind in ("sheet", "fixing") or item.material == "membrane"
@@ -118,7 +119,10 @@ def render(solved: Solved, lang: str = "de") -> str:
             else:
                 x = x1 - (x1 - x0) * 0.08 * n
         text = item.name.get(lang) or item.name.get("de") or MATERIALS[item.material][2 if lang == "de" else 3]
-        if item.thickness and item.kind != "fixing":
+        if item.kind == "members":
+            depth = solved.items[item.key.removesuffix(".members")].thickness
+            text += f", {millimetres(item.thickness)} × {millimetres(depth)} mm"
+        elif item.thickness and item.kind != "fixing":
             text += f", {millimetres(item.thickness)} mm"
         anchors.append((py(y), px(x), text))
     y_dims = [d for d in solved.dimensions if d[0]["axis"] == "y"]

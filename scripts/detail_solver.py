@@ -7,11 +7,13 @@ result per set of parameter values. Lengths are in metres.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.base import BaseGeometry
+from shapely.ops import unary_union
 
 TOLERANCE = 0.001  # items closer than this touch
 MIN_OVERLAP = 1e-7  # m2
@@ -139,6 +141,30 @@ class Resolver:
             raise DetailError(f"{name}: right must exceed left and top must exceed bottom")
         return box(left, bottom, right, top)
 
+    def member_shape(self, a: dict, layer: dict) -> BaseGeometry:
+        """Members of a layer. One that would stick out of the layer end is left out, unless the layer continues beyond the view."""
+        key, members = f"{a['key']}.{layer['key']}", layer["members"]
+        width, spacing, edge = (self.value(members[name]) for name in ("width", "spacing", "edge_at"))
+        if width <= 0 or spacing <= width:
+            raise DetailError(f"{key}: member width must be positive and spacing must exceed it")
+        start_edge, end_edge = RUN[a["run"]][0]
+        start, end = self.reference(f"{key}.{start_edge}"), self.reference(f"{key}.{end_edge}")
+        open_start = start <= self.reference(f"view.{start_edge}") + 1e-9
+        open_end = end >= self.reference(f"view.{end_edge}") - 1e-9
+        near, far = self.rectangle(key).bounds[0::2] if a["run"] == "y" else self.rectangle(key).bounds[1::2]
+        shapes = []
+        for n in range(math.floor((start - edge) / spacing) - 1, math.ceil((end - edge) / spacing) + 1):
+            lo, hi = edge + n * spacing, edge + n * spacing + width
+            if hi <= start + 1e-9 or lo >= end - 1e-9:
+                continue
+            if (lo < start - 1e-9 and not open_start) or (hi > end + 1e-9 and not open_end):
+                continue
+            lo, hi = max(lo, start), min(hi, end)
+            shapes.append(box(near, lo, far, hi) if a["run"] == "y" else box(lo, near, hi, far))
+        if not shapes:
+            raise DetailError(f"{key}: no member lies within the layer")
+        return unary_union(shapes)
+
     def part_shape(self, part: dict) -> tuple[BaseGeometry, float | None]:
         key, kind = part["key"], part["kind"]
         path = [(self.value(p["x"]), self.value(p["y"])) for p in part.get("path") or []]
@@ -172,19 +198,27 @@ def resolve(record: dict, values: dict[str, float] | None = None) -> Solved:
             key = f"{a['key']}.{layer['key']}"
             items[key] = Item(key, layer.get("name") or {}, layer["material"], "layer", r.rectangle(key),
                               r.value(layer["thickness"]), a.get("cuts") or [])
+            if "members" in layer:
+                shape = r.member_shape(a, layer)
+                members = layer["members"]
+                items[key].shape = items[key].shape.difference(shape)
+                if items[key].shape.is_empty:
+                    raise DetailError(f"{key}: members leave no room for the infill")
+                items[f"{key}.members"] = Item(f"{key}.members", members.get("name") or {}, members["material"], "members",
+                                               shape, r.value(members["width"]), a.get("cuts") or [])
     for part in record.get("parts") or []:
         shape, thickness = r.part_shape(part)
         items[part["key"]] = Item(part["key"], part["name"], part["material"], part["kind"], shape, thickness, part.get("cuts") or [])
     for item in items.values():
         for target in item.cuts:
-            if target not in items and target not in r.assemblies:
+            if target == item.key or (target not in items and target not in r.assemblies):
                 raise DetailError(f"{item.key}: cuts unknown item '{target}'")
             for key, other in items.items():
                 if other is not item and (key == target or key.startswith(target + ".")):
                     other.shape = other.shape.difference(item.shape)
                     if other.shape.is_empty:
                         raise DetailError(f"{item.key}: removes '{key}' completely")
-    solid = [i for i in items.values() if i.kind in ("layer", "block", "polygon")]
+    solid = [i for i in items.values() if i.kind in ("layer", "members", "block", "polygon")]
     overlaps = [
         f"{a.key} and {b.key} overlap; move an edge or add cuts"
         for n, a in enumerate(solid) for b in solid[n + 1:]
@@ -211,6 +245,7 @@ def check(record: dict, values: dict[str, float] | None = None) -> list[str]:
         if unknown:
             errors.append(f"{entry['function']}: unknown item {', '.join(unknown)}")
             continue
+        errors += [f"{entry['function']}: {key} is air" for key in path if solved.items[key].material == "air"]
         for a, b in zip(path, path[1:]):
             gap = solved.items[a].shape.distance(solved.items[b].shape)
             if gap > TOLERANCE:
