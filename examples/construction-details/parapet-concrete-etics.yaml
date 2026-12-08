@@ -25,8 +25,8 @@ assemblies:
   bottom: view.bottom
   top: roof.bottom
   layers:
-  - {key: concrete, material: concrete, thickness: wall_thickness}
-  - {key: plaster, material: gypsum, thickness: 0.01, name: {de: Innenputz, en: Interior plaster}}
+  - {key: concrete, material: concrete, product_class: SWP-INSITU-CONCRETE, thickness: wall_thickness}
+  - {key: plaster, material: gypsum, product_class: WCP-SEAMLESS-COATING, thickness: 0.01, name: {de: Innenputz, en: Interior plaster}}
 - key: cladding
   element: pragmaticbim:element/architecture-wall-cladding-exterior
   product: pragmaticbim:product/facp-render-etics-wdvs
@@ -35,8 +35,8 @@ assemblies:
   bottom: view.bottom
   top: upstand.top
   layers:
-  - {key: render, material: render, thickness: 0.01, name: {de: Aussenputz, en: Exterior render}}
-  - {key: insulation, material: insulation, thickness: facade_insulation}
+  - {key: render, material: render, product_class: FaCP-RENDER-ETICS-RENDER, thickness: 0.01, name: {de: Aussenputz, en: Exterior render}}
+  - {key: insulation, material: insulation, product_class: FaCP-RENDER-ETICS-INS, thickness: facade_insulation}
 - key: roof
   element: pragmaticbim:element/architecture-slab-flat-roof
   product: pragmaticbim:product/rcp-flat-bitumen
@@ -46,15 +46,16 @@ assemblies:
   bottom: 0
   layers:
   - {key: gravel, material: loose_fill, thickness: 0.05, name: {de: Kies, en: Gravel}}
-  - {key: membrane, material: membrane, thickness: 0.01, name: {de: Abdichtung, en: Waterproofing}}
-  - {key: insulation, material: insulation, thickness: roof_insulation}
+  - {key: membrane, material: membrane, product_class: RCP-FLAT-BITUMEN-MEM, thickness: 0.01, name: {de: Abdichtung, en: Waterproofing}}
+  - {key: insulation, material: insulation, product_class: RCP-FLAT-BITUMEN-INS, thickness: roof_insulation}
   - {key: vapour_barrier, material: membrane, thickness: 0.004, left: upstand.right, name: {de: Dampfbremse, en: Vapour barrier}}
-  - {key: slab, material: concrete, thickness: slab_thickness, left: wall.left, product: pragmaticbim:product/ssp-insitu, name: {de: Betondecke, en: Concrete slab}}
+  - {key: slab, material: concrete, product_class: SSP-INSITU, thickness: slab_thickness, left: wall.left, product: pragmaticbim:product/ssp-insitu, name: {de: Betondecke, en: Concrete slab}}
 parts:
 - key: upstand
   name: {de: Aufbordung Beton, en: Concrete upstand}
   kind: block
   material: concrete
+  product_class: SWP-INSITU-CONCRETE
   element: pragmaticbim:element/architecture-wall-exterior
   left: wall.left
   right: wall.concrete.right
@@ -64,6 +65,7 @@ parts:
   name: {de: Dämmung Attika innen, en: Inner parapet insulation}
   kind: block
   material: insulation
+  product_class: RCP-FLAT-BITUMEN-INS
   left: upstand.right
   right: upstand.right + 0.08
   bottom: roof.vapour_barrier.top
@@ -72,6 +74,7 @@ parts:
   name: {de: Dämmkeil Attikakrone, en: Tapered cap insulation}
   kind: polygon
   material: insulation
+  product_class: JTP-INSULATION-PIECE
   path:
   - {x: cladding.insulation.left, y: upstand.top}
   - {x: upstand_insulation.right, y: upstand.top}
@@ -81,6 +84,7 @@ parts:
   name: {de: Abdichtung Aufbordung, en: Upstand waterproofing}
   kind: sheet
   material: membrane
+  product_class: RCP-FLAT-BITUMEN-MEM
   thickness: 0.008
   path:
   - {x: upstand_insulation.right + 0.12, y: roof.membrane.top + 0.004}
@@ -92,6 +96,7 @@ parts:
   name: {de: Attikaabdeckung Metall, en: Metal coping}
   kind: sheet
   material: steel
+  product_class: JTP-METAL-COPING
   thickness: 0.003
   path:
   - {x: cladding.left - 0.03, y: cladding.top - 0.05}
