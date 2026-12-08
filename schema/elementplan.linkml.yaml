@@ -43,6 +43,60 @@ enums:
       IfcURIReference: {}
       IfcMonetaryMeasure: {}
       IfcPowerMeasure: {}
+  DetailCutEnum:
+    permissible_values:
+      vertical:
+        description: Vertical section. Drawing x is horizontal, y is upwards.
+      horizontal:
+        description: Horizontal section (plan). Drawing x and y are both horizontal.
+  DetailAxisEnum:
+    permissible_values:
+      x: {}
+      y: {}
+  DetailPartKindEnum:
+    permissible_values:
+      block:
+        description: Rectangle given by left, right, bottom and top.
+      polygon:
+        description: Closed shape given by path, at least three points. For sloped or cut pieces.
+      sheet:
+        description: Thin material along path with thickness, such as a membrane, tape or metal flashing.
+      fixing:
+        description: Screw, anchor or dowel along a path of two points; thickness is the diameter. Passes through other parts.
+  DetailMaterialEnum:
+    description: >-
+      Drawing materials; they select hatch and colour. Same tokens as the
+      palette of products/_build-ups.yaml in the Reference, plus mortar, foam
+      and sealant for joints.
+    permissible_values:
+      concrete: {}
+      lightweight_concrete: {}
+      masonry: {}
+      earth: {}
+      loose_fill: {}
+      insulation: {}
+      gypsum: {}
+      render: {}
+      timber: {}
+      board: {}
+      steel: {}
+      glass: {}
+      panel: {}
+      screed: {}
+      membrane: {}
+      substrate: {}
+      drainage: {}
+      tile: {}
+      stone: {}
+      ceramic: {}
+      synthetic: {}
+      textile: {}
+      paint: {}
+      pipe: {}
+      pv: {}
+      mortar: {}
+      foam: {}
+      sealant: {}
   MilestoneKindEnum:
     permissible_values:
       B: {}
@@ -1186,6 +1240,13 @@ slots:
       Data sheets for abstract product classes. The class itself (notation,
       label, definition, hierarchy, crosswalks) is named in the pragmatic BIM
       data contract; the sheet adds name, tender text and application notes.
+  construction_details:
+    multivalued: true
+    range: ConstructionDetail
+    inlined_as_list: true
+    description: >-
+      Standard details at the interface between elements, described so that a
+      solver can draw them. One file per detail under construction-details/.
   construction_methods:
     multivalued: true
     range: ConstructionMethod
@@ -1333,6 +1394,7 @@ classes:
       - components
       - product_sheets
       - construction_methods
+      - construction_details
     slot_usage:
       uses:
         inlined: true
@@ -1823,8 +1885,371 @@ classes:
         required: true
         description: What is inspected before the work goes on.
 
+  ConstructionDetail:
+    description: >-
+      Standard detail at the interface between elements, as a parametric 2D
+      section. detail_type names the position at the interface (DT-* notation
+      of the pragmatic BIM data contract); the assemblies name the product
+      classes, so one detail type has one record per product combination.
+      Positions are coordinates or expressions that refer to edges of other
+      items, so a solver can recompute the drawing when a parameter changes.
+      Lengths are in metres. A catalog template: where a detail applies in a
+      project is modelled with the element architecture-detail-reference.
+    slots:
+      - id
+      - code
+      - sort_order
+      - status
+      - name
+      - definition
+      - jurisdiction
+      - edition
+      - valid_from
+      - valid_until
+      - comment
+    slot_usage:
+      id:
+        pattern: "^pragmaticbim:detail/[a-z0-9-]+$"
+      code:
+        required: true
+      name:
+        required: true
+      status:
+        required: true
+    attributes:
+      detail_type:
+        range: string
+        required: true
+        pattern: "^DT-[A-Z0-9]+(-[A-Z0-9]+)*$"
+        description: Notation of the detail type in the data contract, e.g. DT-WALL-EXT-X-WINDOW-SILL.
+      view:
+        range: DetailView
+        inlined: true
+        required: true
+      parameters:
+        range: ComponentParameter
+        multivalued: true
+        inlined: true
+        description: Lengths in metres a project may change, keyed by name. Usable by name in every expression.
+      assemblies:
+        range: DetailAssembly
+        multivalued: true
+        inlined_as_list: true
+        required: true
+        minimum_cardinality: 1
+        description: Layered elements that run through the section, such as walls, slabs and cladding.
+      parts:
+        range: DetailPart
+        multivalued: true
+        inlined_as_list: true
+        description: Single pieces at the junction, such as frames, tapes, flashings, sealant and fixings.
+      functions:
+        range: DetailFunction
+        multivalued: true
+        inlined_as_list: true
+        required: true
+        minimum_cardinality: 1
+        description: How the detail fulfils each interface function. A solver checks that each path is unbroken.
+      dimensions:
+        range: DetailDimension
+        multivalued: true
+        inlined_as_list: true
+
+  DetailView:
+    description: >-
+      Cut plane and visible window of the section. The exterior side is drawn
+      on the left. An item that ends at view.left, view.right, view.bottom or
+      view.top continues beyond the drawing.
+    attributes:
+      cut:
+        range: DetailCutEnum
+        required: true
+      scale:
+        range: integer
+        required: true
+        minimum_value: 1
+        description: Denominator of the drawing scale, e.g. 5 for 1:5.
+      left:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      right:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      bottom:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      top:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+
+  DetailAssembly:
+    description: >-
+      Layered element in the section. run is the direction the layers extend
+      in. With run y (a wall), layers are stacked from left to right; give
+      bottom and top, and exactly one of left and right. With run x (a slab),
+      layers are stacked from top to bottom; give left and right, and exactly
+      one of bottom and top. The missing edge follows from the layer
+      thicknesses.
+    attributes:
+      key:
+        identifier: true
+        range: string
+        required: true
+        pattern: "^[a-z][a-z0-9_]*$"
+      element:
+        range: Element
+        inlined: false
+        required: true
+      product:
+        range: ProductSheet
+        inlined: false
+        description: Product class of the assembly.
+      run:
+        range: DetailAxisEnum
+        required: true
+      left:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      right:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      bottom:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      top:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      layers:
+        range: DetailLayer
+        multivalued: true
+        inlined_as_list: true
+        required: true
+        minimum_cardinality: 1
+      cuts:
+        range: string
+        multivalued: true
+        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+        description: Items this assembly displaces where they overlap. Any other overlap is an error.
+
+  DetailLayer:
+    description: >-
+      One layer of an assembly. It ends where the assembly ends unless it sets
+      its own edge in the run direction (bottom and top for run y, left and
+      right for run x).
+    attributes:
+      key:
+        identifier: true
+        range: string
+        required: true
+        pattern: "^[a-z][a-z0-9_]*$"
+      name:
+        range: LocalizedText
+        inlined: true
+      material:
+        range: DetailMaterialEnum
+        required: true
+      product:
+        range: ProductSheet
+        inlined: false
+        description: Product class of the layer when it differs from the assembly.
+      thickness:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      left:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      right:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      bottom:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      top:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+
+  DetailPart:
+    description: Single piece at the junction. A block uses the four edges; the other kinds use path.
+    attributes:
+      key:
+        identifier: true
+        range: string
+        required: true
+        pattern: "^[a-z][a-z0-9_]*$"
+      name:
+        range: LocalizedText
+        inlined: true
+        required: true
+      kind:
+        range: DetailPartKindEnum
+        required: true
+      material:
+        range: DetailMaterialEnum
+        required: true
+      element:
+        range: Element
+        inlined: false
+        description: Element the part belongs to. Omit for joint material that belongs to the junction itself.
+      product:
+        range: ProductSheet
+        inlined: false
+      left:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      right:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      bottom:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      top:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      path:
+        range: DetailPoint
+        multivalued: true
+        inlined_as_list: true
+        description: Points in order. For sheet and fixing the path is the centre line.
+      thickness:
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+        description: Required for sheet and fixing.
+      cuts:
+        range: string
+        multivalued: true
+        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+        description: Items this part displaces where they overlap. Any other overlap is an error.
+
+  DetailPoint:
+    attributes:
+      x:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      y:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+
+  DetailFunction:
+    description: >-
+      One interface function and the items that fulfil it, in order. Each item
+      touches the next one. Repeat the function for a second line of defence.
+    attributes:
+      function:
+        range: string
+        required: true
+        pattern: "^IFN-[A-Z]+(-[A-Z]+)*$"
+        description: Notation of the interface function in the data contract, e.g. IFN-AIRTIGHT.
+      path:
+        range: string
+        multivalued: true
+        required: true
+        minimum_cardinality: 1
+        pattern: "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"
+        description: Part keys, or assembly and layer key joined by a dot.
+
+  DetailDimension:
+    description: Dimension shown on the drawing. With min or max the solver also checks it.
+    attributes:
+      axis:
+        range: DetailAxisEnum
+        required: true
+      from:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      to:
+        required: true
+        range: Any
+        any_of:
+          - range: float
+          - range: string
+            pattern: "^-?([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?)( [+-] ([a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){0,2}|[0-9]+(\\.[0-9]+)?))*$"
+      name:
+        range: LocalizedText
+        inlined: true
+      min:
+        range: float
+      max:
+        range: float
+      requirement:
+        range: Requirement
+        inlined: false
+        description: Requirement the limit comes from. Omit when the limit is a design rule of the catalog.
+
   ComponentParameter:
-    description: One nominal dimension of a component, keyed by its name (width, depth, height, clear_width, ...).
+    description: >-
+      One nominal dimension of a component or construction detail, keyed by its
+      name (width, depth, height, clear_width, ...).
     attributes:
       key:
         identifier: true

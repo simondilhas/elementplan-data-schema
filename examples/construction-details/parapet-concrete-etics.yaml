@@ -1,0 +1,112 @@
+id: pragmaticbim:detail/parapet-concrete-etics
+code: DET-PARAPET-CONCRETE-ETICS
+sort_order: 3
+status: wip
+name:
+  de: Attika, Beton mit verputzter Aussenwärmedämmung
+  en: Parapet, concrete with rendered external insulation
+detail_type: DT-WALL-EXT-X-ROOF-FLAT-PARAPET
+comment: Example of the language. Dimensions are illustrative and not taken from a norm.
+# Origin: outer face of the concrete, underside of the roof slab.
+view: {cut: vertical, scale: 10, left: -facade_insulation - 0.12, right: wall_thickness + 0.70, bottom: -0.30, top: slab_thickness + parapet_height + 0.20}
+parameters:
+  wall_thickness: {default: 0.20, min: 0.18, max: 0.30, unit: m}
+  slab_thickness: {default: 0.24, min: 0.18, max: 0.35, unit: m}
+  facade_insulation: {default: 0.16, min: 0.10, max: 0.24, unit: m}
+  roof_insulation: {default: 0.20, min: 0.12, max: 0.30, unit: m}
+  parapet_height: {default: 0.50, min: 0.30, max: 1.00, unit: m}
+  cap_fall: {default: 0.02, min: 0.01, max: 0.04, unit: m}
+assemblies:
+- key: wall
+  element: pragmaticbim:element/architecture-wall-exterior
+  product: pragmaticbim:product/swp-ortbeton
+  run: y
+  left: 0
+  bottom: view.bottom
+  top: roof.bottom
+  layers:
+  - {key: concrete, material: concrete, thickness: wall_thickness}
+  - {key: plaster, material: gypsum, thickness: 0.01, name: {de: Innenputz, en: Interior plaster}}
+- key: cladding
+  element: pragmaticbim:element/architecture-wall-cladding-exterior
+  product: pragmaticbim:product/facp-render-etics-wdvs
+  run: y
+  right: wall.left
+  bottom: view.bottom
+  top: upstand.top
+  layers:
+  - {key: render, material: render, thickness: 0.01, name: {de: Aussenputz, en: Exterior render}}
+  - {key: insulation, material: insulation, thickness: facade_insulation}
+- key: roof
+  element: pragmaticbim:element/architecture-slab-flat-roof
+  product: pragmaticbim:product/rcp-flat-bitumen
+  run: x
+  left: upstand_insulation.right
+  right: view.right
+  bottom: 0
+  layers:
+  - {key: gravel, material: loose_fill, thickness: 0.05, name: {de: Kies, en: Gravel}}
+  - {key: membrane, material: membrane, thickness: 0.01, name: {de: Abdichtung, en: Waterproofing}}
+  - {key: insulation, material: insulation, thickness: roof_insulation}
+  - {key: vapour_barrier, material: membrane, thickness: 0.004, left: upstand.right, name: {de: Dampfbremse, en: Vapour barrier}}
+  - {key: slab, material: concrete, thickness: slab_thickness, left: wall.left, product: pragmaticbim:product/ssp-insitu, name: {de: Betondecke, en: Concrete slab}}
+parts:
+- key: upstand
+  name: {de: Aufbordung Beton, en: Concrete upstand}
+  kind: block
+  material: concrete
+  element: pragmaticbim:element/architecture-wall-exterior
+  left: wall.left
+  right: wall.concrete.right
+  bottom: roof.slab.top
+  top: roof.slab.top + parapet_height
+- key: upstand_insulation
+  name: {de: Dämmung Attika innen, en: Inner parapet insulation}
+  kind: block
+  material: insulation
+  left: upstand.right
+  right: upstand.right + 0.08
+  bottom: roof.vapour_barrier.top
+  top: upstand.top
+- key: cap_insulation
+  name: {de: Dämmkeil Attikakrone, en: Tapered cap insulation}
+  kind: polygon
+  material: insulation
+  path:
+  - {x: cladding.insulation.left, y: upstand.top}
+  - {x: upstand_insulation.right, y: upstand.top}
+  - {x: upstand_insulation.right, y: upstand.top + 0.06}
+  - {x: cladding.insulation.left, y: upstand.top + 0.06 + cap_fall}
+- key: upstand_membrane
+  name: {de: Abdichtung Aufbordung, en: Upstand waterproofing}
+  kind: sheet
+  material: membrane
+  thickness: 0.008
+  path:
+  - {x: upstand_insulation.right + 0.12, y: roof.membrane.top + 0.004}
+  - {x: upstand_insulation.right + 0.004, y: roof.membrane.top + 0.004}
+  - {x: upstand_insulation.right + 0.004, y: upstand.top + 0.064}
+  - {x: cladding.insulation.left, y: upstand.top + 0.064 + cap_fall}
+  cuts: [roof.gravel]
+- key: metal_cap
+  name: {de: Attikaabdeckung Metall, en: Metal coping}
+  kind: sheet
+  material: steel
+  thickness: 0.003
+  path:
+  - {x: cladding.left - 0.03, y: cladding.top - 0.05}
+  - {x: cladding.left - 0.03, y: upstand.top + 0.070 + cap_fall}
+  - {x: upstand_insulation.right + 0.03, y: upstand.top + 0.0685}
+  - {x: upstand_insulation.right + 0.03, y: upstand.top - 0.03}
+functions:
+- {function: IFN-LOAD, path: [upstand, roof.slab, wall.concrete]}
+- {function: IFN-THERMAL, path: [cladding.insulation, cap_insulation, upstand_insulation, roof.insulation]}
+- {function: IFN-AIRTIGHT, path: [wall.concrete, roof.slab]}
+- {function: IFN-WATER, path: [roof.membrane, upstand_membrane, metal_cap]}
+dimensions:
+- {axis: x, from: cladding.insulation.left, to: cladding.insulation.right}
+- {axis: x, from: wall.concrete.left, to: wall.concrete.right}
+- {axis: x, from: upstand_insulation.left, to: upstand_insulation.right}
+- {axis: y, from: roof.slab.bottom, to: roof.slab.top}
+- {axis: y, from: roof.insulation.bottom, to: roof.insulation.top}
+- {axis: y, from: roof.gravel.top, to: upstand.top + 0.06, name: {de: Aufbordungshöhe, en: Upstand height}}

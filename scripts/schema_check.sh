@@ -1500,6 +1500,7 @@ folders = {
     "workflows": "workflows", "valuesets": "values",
     "elements": "elements", "components": "components",
     "product_sheets": "product-sheets", "construction_methods": "construction-methods",
+    "construction_details": "construction-details",
 }
 dataset = {
     slot: [yaml.safe_load(path.read_text(encoding="utf-8")) for path in sorted(Path("examples", folder).glob("*.yaml"))]
@@ -1586,6 +1587,53 @@ print("Project goal checks OK: group, allows_multiple, exclusive levels, typical
 import sys
 sys.path.insert(0, "scripts")
 from component_checks import parameter_reference_errors
+
+# Construction details: every example resolves, also with each parameter at its limits.
+import copy
+from detail_solver import check as detail_errors
+
+for record in dataset["construction_details"]:
+    cases = [{}] + [
+        {key: parameter[limit]}
+        for key, parameter in (record.get("parameters") or {}).items()
+        for limit in ("min", "max") if limit in parameter
+    ]
+    for values in cases:
+        for message in detail_errors(record, values):
+            raise SystemExit(f"{message} (parameters {values})")
+
+sill = next(r for r in dataset["construction_details"] if r["id"].endswith("/window-sill-masonry-etics"))
+
+
+def detail_variant(change):
+    record = copy.deepcopy(sill)
+    change(record, {part["key"]: part for part in record["parts"]})
+    return record
+
+
+for label, expected, change in (
+    ("a gap in a function path", "IFN-AIRTIGHT: gap", lambda r, p: p["inner_tape"]["path"].pop()),
+    ("an overlap", "overlap", lambda r, p: p["sash"].update(bottom="frame.top - 0.01")),
+    ("an unknown layer", "unknown layer", lambda r, p: p["frame"].update(left="wall.brick.left")),
+    ("a circular reference", "circular reference", lambda r, p: p["frame"].update(left="frame.right - 0.08", right="frame.left + 0.08")),
+    ("a dimension outside its limit", "below the minimum", lambda r, p: r["dimensions"][2].update(min=0.05)),
+    ("an assembly with both stacking edges", "exactly one of", lambda r, p: r["assemblies"][0].update(right=0.3)),
+):
+    record = detail_variant(change)
+    if not is_valid("construction_details", record):
+        raise SystemExit(f"Compiled JSON Schema must accept the test detail with {label}.")
+    if not any(expected in message for message in detail_errors(record)):
+        raise SystemExit(f"Detail check must report {label}.")
+for label, change in (
+    ("unknown material", lambda r, p: p["frame"].update(material="wood")),
+    ("malformed expression", lambda r, p: p["frame"].update(left="wall.left * 2")),
+    ("malformed detail type", lambda r, p: r.update(detail_type="window sill")),
+    ("unknown field", lambda r, p: p["frame"].update(color="red")),
+):
+    if is_valid("construction_details", detail_variant(change)):
+        raise SystemExit(f"Compiled JSON Schema must reject a detail with {label}.")
+
+print("Construction details OK: examples resolve at all parameter limits, broken variants are reported")
 
 component_ids = {record["id"] for record in dataset["components"]}
 room_type_ids = {record["id"] for record in dataset["room_types"]}

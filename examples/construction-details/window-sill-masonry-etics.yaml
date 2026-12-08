@@ -1,0 +1,149 @@
+id: pragmaticbim:detail/window-sill-masonry-etics
+code: DET-WINDOW-SILL-MASONRY-ETICS
+sort_order: 1
+status: wip
+name:
+  de: Fensterbrüstung, Mauerwerk mit verputzter Aussenwärmedämmung
+  en: Window sill, masonry with rendered external insulation
+detail_type: DT-WALL-EXT-X-WINDOW-SILL
+comment: Example of the language. Dimensions are illustrative and not taken from a norm.
+# Origin: outer top edge of the masonry.
+view: {cut: vertical, scale: 5, left: -insulation_thickness - 0.14, right: wall_thickness + 0.11, bottom: -0.25, top: 0.28}
+parameters:
+  wall_thickness: {default: 0.25, min: 0.15, max: 0.40, unit: m}
+  insulation_thickness: {default: 0.16, min: 0.10, max: 0.24, unit: m}
+  joint: {default: 0.02, min: 0.01, max: 0.03, unit: m}
+  sill_overhang: {default: 0.04, min: 0.03, max: 0.06, unit: m}
+  sill_fall: {default: 0.02, min: 0.01, max: 0.04, unit: m}
+assemblies:
+- key: wall
+  element: pragmaticbim:element/architecture-wall-exterior
+  product: pragmaticbim:product/swp-masonry
+  run: y
+  left: 0
+  bottom: view.bottom
+  top: 0
+  layers:
+  - {key: masonry, material: masonry, thickness: wall_thickness}
+  - {key: plaster, material: gypsum, thickness: 0.015, name: {de: Innenputz, en: Interior plaster}}
+- key: cladding
+  element: pragmaticbim:element/architecture-wall-cladding-exterior
+  product: pragmaticbim:product/facp-render-etics-wdvs
+  run: y
+  right: wall.left
+  bottom: view.bottom
+  top: wall.top
+  layers:
+  - {key: render, material: render, thickness: 0.01, top: wall.top + 0.015, name: {de: Aussenputz, en: Exterior render}}
+  - {key: insulation, material: insulation, thickness: insulation_thickness}
+parts:
+- key: frame
+  name: {de: Fensterrahmen, en: Window frame}
+  kind: block
+  material: timber
+  element: pragmaticbim:element/architecture-window-exterior
+  product: pragmaticbim:product/wicp-wood-metal
+  left: wall.left
+  right: wall.left + 0.08
+  bottom: wall.top + joint
+  top: wall.top + joint + 0.08
+- key: sash
+  name: {de: Flügelrahmen, en: Sash}
+  kind: block
+  material: timber
+  element: pragmaticbim:element/architecture-window-exterior
+  left: frame.left + 0.015
+  right: frame.right + 0.01
+  bottom: frame.top
+  top: frame.top + 0.07
+- key: glazing
+  name: {de: Verglasung, en: Glazing}
+  kind: block
+  material: glass
+  element: pragmaticbim:element/architecture-window-exterior
+  left: sash.left + 0.015
+  right: sash.right - 0.02
+  bottom: sash.top
+  top: view.top
+- key: joint_foam
+  name: {de: Fugendämmung, en: Joint insulation}
+  kind: block
+  material: foam
+  left: frame.left
+  right: frame.right
+  bottom: wall.top
+  top: frame.bottom
+- key: sill_wedge
+  name: {de: Dämmkeil, en: Insulation wedge}
+  kind: polygon
+  material: insulation
+  path:
+  - {x: cladding.insulation.left, y: wall.top}
+  - {x: frame.left, y: wall.top}
+  - {x: frame.left, y: wall.top + 0.015 + sill_fall}
+  - {x: cladding.insulation.left, y: wall.top + 0.015}
+- key: sill_membrane
+  name: {de: Zweite Dichtungsebene, en: Secondary sealing layer}
+  kind: sheet
+  material: membrane
+  thickness: 0.002
+  path:
+  - {x: cladding.left, y: wall.top + 0.016}
+  - {x: frame.left - 0.001, y: wall.top + 0.016 + sill_fall}
+  - {x: frame.left - 0.001, y: frame.top - 0.02}
+- key: metal_sill
+  name: {de: Fensterbank Metall, en: Metal sill}
+  kind: sheet
+  material: steel
+  thickness: 0.002
+  path:
+  - {x: cladding.left - sill_overhang, y: wall.top - 0.015}
+  - {x: cladding.left - sill_overhang, y: wall.top + 0.018}
+  - {x: frame.left - 0.003, y: wall.top + 0.022 + sill_fall}
+  - {x: frame.left - 0.003, y: frame.top - 0.015}
+- key: inner_tape
+  name: {de: Luftdichtes Anschlussband, en: Airtight tape}
+  kind: sheet
+  material: membrane
+  thickness: 0.001
+  path:
+  - {x: frame.right, y: frame.bottom + 0.015}
+  - {x: frame.right, y: wall.top}
+  - {x: wall.plaster.left, y: wall.top}
+- key: board_bedding
+  name: {de: Mörtelbett, en: Mortar bed}
+  kind: block
+  material: mortar
+  left: frame.right
+  right: wall.right
+  bottom: wall.top
+  top: wall.top + joint
+- key: inner_board
+  name: {de: Fensterbrett, en: Window board}
+  kind: block
+  material: timber
+  left: frame.right
+  right: wall.right + 0.03
+  bottom: board_bedding.top
+  top: board_bedding.top + 0.025
+- key: screw
+  name: {de: Rahmenschraube, en: Frame screw}
+  kind: fixing
+  material: steel
+  thickness: 0.007
+  path:
+  - {x: frame.left + 0.045, y: frame.top}
+  - {x: frame.left + 0.045, y: wall.top - 0.08}
+functions:
+- {function: IFN-LOAD, path: [frame, screw, wall.masonry]}
+- {function: IFN-THERMAL, path: [cladding.insulation, sill_wedge, frame, sash, glazing]}
+- {function: IFN-AIRTIGHT, path: [wall.plaster, inner_tape, frame, sash, glazing]}
+- {function: IFN-WATER, path: [metal_sill, sill_membrane, frame]}
+- {function: IFN-WATER, path: [cladding.render, sill_membrane, frame]}
+- {function: IFN-SOUND, path: [wall.masonry, joint_foam, frame]}
+- {function: IFN-MOVEMENT, path: [wall.masonry, joint_foam, frame]}
+dimensions:
+- {axis: x, from: cladding.insulation.left, to: cladding.insulation.right}
+- {axis: x, from: wall.masonry.left, to: wall.masonry.right}
+- {axis: x, from: cladding.left - sill_overhang, to: cladding.left, min: 0.03, name: {de: Überstand, en: Overhang}}
+- {axis: y, from: wall.top, to: frame.bottom, min: 0.01, max: 0.03, name: {de: Fuge, en: Joint}}

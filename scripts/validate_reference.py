@@ -5,7 +5,8 @@ Usage: python scripts/validate_reference.py PATH/TO/pragmaticBIM-reference [coll
 Assembles an ElementplanDataset from the reference folders and validates it
 with the JSON Schema generated from schema/elementplan.linkml.yaml (closed
 classes, so unknown fields are reported). Components are also checked for
-lengths that name a parameter the component does not define. Collections
+lengths that name a parameter the component does not define, and
+construction details for geometry that cannot be drawn. Collections
 default to the ones this schema models field by field: room_types,
 usage_scenarios, components, product_sheets. Container room types (unit types)
 must list exactly one use. The schema requires uses on containers; the
@@ -27,6 +28,7 @@ import yaml
 from linkml.generators.jsonschemagen import JsonSchemaGenerator
 
 from component_checks import parameter_reference_errors
+from detail_solver import check as detail_errors
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "schema" / "elementplan.linkml.yaml"
@@ -42,6 +44,7 @@ FOLDERS = {
     "regulations": "regulations",
     "workflows": "workflows",
     "construction_methods": "construction-methods",
+    "construction_details": "construction-details",
 }
 DEFAULT = ("room_types", "usage_scenarios", "components", "product_sheets")
 
@@ -139,6 +142,11 @@ def main(argv: list[str]) -> int:
         for message in parameter_reference_errors(component):
             errors.append(message)
             print(message)
+    if not errors:  # the solver expects records that match the schema
+        for detail in dataset.get("construction_details") or []:
+            for message in detail_errors(detail):
+                errors.append(message)
+                print(message)
     extra = container_use_errors(dataset.get("room_types", []))
     for message in extra:
         print(f"room_types: {message}")

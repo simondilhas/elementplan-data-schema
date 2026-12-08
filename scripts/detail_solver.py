@@ -1,0 +1,225 @@
+"""Resolve and check construction details (class ConstructionDetail).
+
+resolve() turns a record into shapely geometry; check() returns one message per
+broken rule. Positions are evaluated by following references, so there is one
+result per set of parameter values. Lengths are in metres.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from shapely.geometry import LineString, Polygon, box
+from shapely.geometry.base import BaseGeometry
+
+TOLERANCE = 0.001  # items closer than this touch
+MIN_OVERLAP = 1e-7  # m2
+TOKEN = re.compile(r"[0-9]+(?:\.[0-9]+)?|[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*|[+-]")
+EDGES = ("left", "right", "bottom", "top")
+# run direction: (start edge, end edge) of the run, (near, far) edge of the stack
+RUN = {"y": (("bottom", "top"), ("left", "right")), "x": (("left", "right"), ("top", "bottom"))}
+
+
+class DetailError(ValueError):
+    """The record cannot be resolved to geometry."""
+
+
+@dataclass
+class Item:
+    key: str
+    name: dict
+    material: str
+    kind: str
+    shape: BaseGeometry
+    thickness: float | None = None
+    cuts: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Solved:
+    record: dict
+    items: dict[str, Item]
+    dimensions: list[tuple[dict, float, float]]
+    overlaps: list[str]
+    parameters: dict[str, float]
+    view: dict[str, float]
+
+
+class Resolver:
+    def __init__(self, record: dict, values: dict[str, float] | None = None):
+        self.record = record
+        self.view = record["view"]
+        self.parameters = {k: float(p["default"]) for k, p in (record.get("parameters") or {}).items()}
+        for key, value in (values or {}).items():
+            if key not in self.parameters:
+                raise DetailError(f"unknown parameter '{key}'")
+            self.parameters[key] = float(value)
+        self.assemblies = {a["key"]: a for a in record["assemblies"]}
+        self.parts = {p["key"]: p for p in record.get("parts") or []}
+        keys = [a["key"] for a in record["assemblies"]] + [p["key"] for p in record.get("parts") or []]
+        for key in keys:
+            if key == "view" or keys.count(key) > 1:
+                raise DetailError(f"key '{key}' is reserved or used twice")
+        for a in record["assemblies"]:
+            layer_keys = [layer["key"] for layer in a["layers"]]
+            if len(set(layer_keys)) != len(layer_keys) or set(layer_keys) & set(EDGES):
+                raise DetailError(f"{a['key']}: layer keys must be unique and not an edge name")
+            (start, end), stack = RUN[a["run"]]
+            if start not in a or end not in a or sum(edge in a for edge in stack) != 1:
+                raise DetailError(f"{a['key']}: run {a['run']} needs {start}, {end} and exactly one of {' and '.join(stack)}")
+            for layer in a["layers"]:
+                if any(edge in layer for edge in stack):
+                    raise DetailError(f"{a['key']}.{layer['key']}: only {start} and {end} may be set on a layer")
+        self.cache: dict[str, float] = {}
+        self.active: list[str] = []
+
+    def value(self, expression: float | str) -> float:
+        if isinstance(expression, (int, float)):
+            return float(expression)
+        total, sign = 0.0, 1.0
+        for token in TOKEN.findall(expression):
+            if token in "+-":
+                sign = -1.0 if token == "-" else 1.0
+            else:
+                total += sign * (float(token) if token[0].isdigit() else self.reference(token))
+                sign = 1.0
+        return total
+
+    def reference(self, name: str) -> float:
+        if name in self.cache:
+            return self.cache[name]
+        if name in self.active:
+            raise DetailError("circular reference: " + " -> ".join([*self.active[self.active.index(name):], name]))
+        self.active.append(name)
+        self.cache[name] = self._lookup(name)
+        self.active.pop()
+        return self.cache[name]
+
+    def _lookup(self, name: str) -> float:
+        bits = name.split(".")
+        if len(bits) == 1 and name in self.parameters:
+            return self.parameters[name]
+        if bits[-1] in EDGES:
+            if bits[0] == "view" and len(bits) == 2:
+                return self.value(self.view[bits[1]])
+            if bits[0] in self.assemblies and len(bits) == 2:
+                return self._assembly_edge(self.assemblies[bits[0]], bits[1])
+            if bits[0] in self.assemblies and len(bits) == 3:
+                return self._layer_edge(self.assemblies[bits[0]], bits[1], bits[2])
+            if bits[0] in self.parts and len(bits) == 2:
+                part = self.parts[bits[0]]
+                if part["kind"] == "block" and bits[1] in part:
+                    return self.value(part[bits[1]])
+        raise DetailError(f"unknown reference '{name}'")
+
+    def _assembly_edge(self, a: dict, edge: str) -> float:
+        if edge in a:
+            return self.value(a[edge])
+        near, far = RUN[a["run"]][1]
+        total = sum(self.value(layer["thickness"]) for layer in a["layers"])
+        # Stacking runs left to right (+x) or top to bottom (-y).
+        direction = 1.0 if a["run"] == "y" else -1.0
+        return self.value(a[far]) - direction * total if edge == near else self.value(a[near]) + direction * total
+
+    def _layer_edge(self, a: dict, key: str, edge: str) -> float:
+        index = next((i for i, layer in enumerate(a["layers"]) if layer["key"] == key), None)
+        if index is None:
+            raise DetailError(f"unknown layer '{a['key']}.{key}'")
+        (start, end), (near, _) = RUN[a["run"]]
+        if edge in (start, end):
+            return self.value(a["layers"][index].get(edge, a[edge]))
+        count = index if edge == near else index + 1
+        offset = sum(self.value(layer["thickness"]) for layer in a["layers"][:count])
+        return self._assembly_edge(a, near) + (offset if a["run"] == "y" else -offset)
+
+    def rectangle(self, name: str) -> Polygon:
+        left, right, bottom, top = (self.reference(f"{name}.{edge}") for edge in EDGES)
+        if right - left <= 0 or top - bottom <= 0:
+            raise DetailError(f"{name}: right must exceed left and top must exceed bottom")
+        return box(left, bottom, right, top)
+
+    def part_shape(self, part: dict) -> tuple[BaseGeometry, float | None]:
+        key, kind = part["key"], part["kind"]
+        path = [(self.value(p["x"]), self.value(p["y"])) for p in part.get("path") or []]
+        if kind == "block":
+            if path or "thickness" in part or any(edge not in part for edge in EDGES):
+                raise DetailError(f"{key}: a block needs the four edges and no path or thickness")
+            return self.rectangle(key), None
+        if any(edge in part for edge in EDGES):
+            raise DetailError(f"{key}: {kind} uses path, not edges")
+        if kind == "polygon":
+            shape = Polygon(path) if len(path) >= 3 else Polygon()
+            if "thickness" in part or not shape.is_valid or shape.area <= 0:
+                raise DetailError(f"{key}: a polygon needs a path of three or more points that does not cross itself")
+            return shape, None
+        if "thickness" not in part or len(path) < 2 or (kind == "fixing" and len(path) != 2):
+            raise DetailError(f"{key}: {kind} needs thickness and a path of {'two' if kind == 'fixing' else 'two or more'} points")
+        thickness = self.value(part["thickness"])
+        if thickness <= 0:
+            raise DetailError(f"{key}: thickness must be positive")
+        return LineString(path).buffer(thickness / 2, cap_style="flat", join_style="mitre"), thickness
+
+
+def resolve(record: dict, values: dict[str, float] | None = None) -> Solved:
+    r = Resolver(record, values)
+    view = {edge: r.reference(f"view.{edge}") for edge in EDGES}
+    if view["left"] >= view["right"] or view["bottom"] >= view["top"]:
+        raise DetailError("view is empty")
+    items: dict[str, Item] = {}
+    for a in record["assemblies"]:
+        for layer in a["layers"]:
+            key = f"{a['key']}.{layer['key']}"
+            items[key] = Item(key, layer.get("name") or {}, layer["material"], "layer", r.rectangle(key),
+                              r.value(layer["thickness"]), a.get("cuts") or [])
+    for part in record.get("parts") or []:
+        shape, thickness = r.part_shape(part)
+        items[part["key"]] = Item(part["key"], part["name"], part["material"], part["kind"], shape, thickness, part.get("cuts") or [])
+    for item in items.values():
+        for target in item.cuts:
+            if target not in items and target not in r.assemblies:
+                raise DetailError(f"{item.key}: cuts unknown item '{target}'")
+            for key, other in items.items():
+                if other is not item and (key == target or key.startswith(target + ".")):
+                    other.shape = other.shape.difference(item.shape)
+                    if other.shape.is_empty:
+                        raise DetailError(f"{item.key}: removes '{key}' completely")
+    solid = [i for i in items.values() if i.kind in ("layer", "block", "polygon")]
+    overlaps = [
+        f"{a.key} and {b.key} overlap; move an edge or add cuts"
+        for n, a in enumerate(solid) for b in solid[n + 1:]
+        if a.shape.intersection(b.shape).area > MIN_OVERLAP
+    ]
+    dimensions = [(d, r.value(d["from"]), r.value(d["to"])) for d in record.get("dimensions") or []]
+    return Solved(record, items, dimensions, overlaps, r.parameters, view)
+
+
+def check(record: dict, values: dict[str, float] | None = None) -> list[str]:
+    """Return one message per broken rule; empty when the detail can be drawn."""
+    try:
+        solved = resolve(record, values)
+    except DetailError as error:
+        return [f"{record['id']}: {error}"]
+    errors = list(solved.overlaps)
+    for key, parameter in (record.get("parameters") or {}).items():
+        value = solved.parameters[key]
+        if not parameter.get("min", value) <= value <= parameter.get("max", value):
+            errors.append(f"parameter {key} = {value} is outside {parameter.get('min')} to {parameter.get('max')}")
+    for entry in record["functions"]:
+        path = entry["path"]
+        unknown = [key for key in path if key not in solved.items]
+        if unknown:
+            errors.append(f"{entry['function']}: unknown item {', '.join(unknown)}")
+            continue
+        for a, b in zip(path, path[1:]):
+            gap = solved.items[a].shape.distance(solved.items[b].shape)
+            if gap > TOLERANCE:
+                errors.append(f"{entry['function']}: gap of {gap * 1000:.1f} mm between {a} and {b}")
+    for d, start, end in solved.dimensions:
+        length = abs(end - start)
+        label = (d.get("name") or {}).get("en") or f"{d['from']} to {d['to']}"
+        if "min" in d and length < d["min"] - 1e-9:
+            errors.append(f"dimension {label}: {length:.3f} m is below the minimum {d['min']} m")
+        if "max" in d and length > d["max"] + 1e-9:
+            errors.append(f"dimension {label}: {length:.3f} m is above the maximum {d['max']} m")
+    return [f"{record['id']}: {message}" for message in errors]
