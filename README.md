@@ -176,8 +176,16 @@ Rules:
 `scripts/detail_solver.py` resolves and checks a record. `scripts/draw_detail.py` draws it to scale as SVG and is the reference for other solvers:
 
 ```bash
-python scripts/draw_detail.py examples/construction-details/window-sill-masonry-etics.yaml sill.svg --set insulation_thickness=0.24
+python scripts/draw_detail.py DETAIL.yaml sill.svg --lang fr --set insulation_thickness=0.24 --reference PATH/TO/pragmaticbim-reference
 ```
+
+Layout of the drawing:
+
+- **Numbers.** Items are numbered, and the legend explains the numbers. The drawing itself holds no words, so it is the same in de, fr, it and en.
+- **Order.** The legend groups items by component: walls from outside to inside, then slabs and roofs, then windows and other components, then joint material. Numbers follow this order and do not change with parameter values.
+- **Position.** A number sits in its item where it fits. Otherwise a line leads to a number beside the drawing, on the side where it crosses less material. Lines have right angles and do not cross each other.
+- **Dimensions.** Widths are below and heights on the left. A dimension with a `name` gets a letter that the legend explains.
+- **Headings** are component names from `elements/` in the Reference. Without a Reference checkout the solver uses the element id.
 
 Not covered yet: hollow steel profiles, curves, 3D corners, and several product variants in one record.
 

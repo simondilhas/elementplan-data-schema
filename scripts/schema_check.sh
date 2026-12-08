@@ -1602,6 +1602,42 @@ for record in dataset["construction_details"]:
         for message in detail_errors(record, values):
             raise SystemExit(f"{message} (parameters {values})")
 
+# Drawing layout: every visible item has one number, lines have right angles and do not
+# cross each other, numbers do not overlap, and the drawing is the same in every language.
+from itertools import combinations
+from shapely.geometry import LineString
+from detail_solver import resolve as resolve_detail
+from draw_detail import LANGS, MATERIALS, RADIUS, Layout, render as render_detail
+
+if set(MATERIALS) != set(schema["enums"]["DetailMaterialEnum"]["permissible_values"]):
+    raise SystemExit("draw_detail.MATERIALS must cover DetailMaterialEnum.")
+for record in dataset["construction_details"]:
+    numbering = None
+    for values in [{}] + [
+        {key: parameter[limit]} for key, parameter in (record.get("parameters") or {}).items()
+        for limit in ("min", "max") if limit in parameter
+    ]:
+        layout = Layout(resolve_detail(record, values))
+        where = f"{record['id']} (parameters {values})"
+        if sorted(m.key for m in layout.markers) != sorted(layout.shapes):
+            raise SystemExit(f"{where}: every visible item needs exactly one number.")
+        if numbering not in (None, layout.numbers):
+            raise SystemExit(f"{where}: numbers must not depend on parameter values.")
+        numbering = layout.numbers
+        lines = {m.number: m.line() for m in layout.markers if m.anchor}
+        for number, points in lines.items():
+            if any(abs(x0 - x1) > 1e-6 and abs(y0 - y1) > 1e-6 for (x0, y0), (x1, y1) in zip(points, points[1:])):
+                raise SystemExit(f"{where}: line {number} is diagonal.")
+        for (a, line_a), (b, line_b) in combinations(lines.items(), 2):
+            if LineString(line_a).intersects(LineString(line_b)):
+                raise SystemExit(f"{where}: lines {a} and {b} cross.")
+        for a, b in combinations(layout.markers, 2):
+            if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5 < 2 * RADIUS:
+                raise SystemExit(f"{where}: numbers {a.number} and {b.number} overlap.")
+    drawings = {render_detail(resolve_detail(record), lang).split('<g id="drawing">')[1].split('<g id="legend">')[0] for lang in LANGS}
+    if len(drawings) != 1:
+        raise SystemExit(f"{record['id']}: the drawing must not contain text in one language.")
+
 sill = next(r for r in dataset["construction_details"] if r["id"].endswith("/window-sill-masonry-etics"))
 
 
