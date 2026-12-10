@@ -2,7 +2,16 @@
 
 This repository contains the standalone LinkML schema for pragmaticBIM Elementplan data.
 
-This schema is used in the `elementplan.pragmaticbim.ch` app as well as in the requirements editor.
+This schema is used in the `elementplan.pragmaticbim.ch` app as well as in the requirements editor. It is the catalog contract for programme, BIM delivery, products and construction methods, checkable requirements (SHACL), and — in a sibling schema — authored or imported solutions.
+
+```text
+Elementplan catalog                         Solution (authoring / import)
+─────────────────                           ─────────────────────────────
+goals → workflows → elements/attributes     decisions, spaces, envelopes
+uses → scenarios → room types → components  bubbles / outlines, overrides
+products → construction methods             solution-box dimensions
+requirements → regulations → SHACL          IFC import / plan scan / generators
+```
 
 
 ## Philosophy
@@ -20,6 +29,8 @@ Beside that chain, usage scenarios describe how the building is used:
 Scenario (need)  →  Option  →  Size  →  Room-type graph  →  Configuration
                           how        how big       consequence       explicit form
 ```
+
+Products and construction methods sit on the delivery side of the same catalog: what is specified, and how it is built on site. Checkable `Requirement` records (with optional SHACL) state what must be true of rooms, elements or equipment — distinct from Element attributes (IDS information requirements).
 
 - **Usage scenarios (`UsageScenario`)** are first-class catalog records: one need, such as Wohnen mit Aussenbezug, with the inline `options` that meet it. Optional string `tags` such as `wohnen` and `aussenraum` provide filtering and presentation grouping without a separate Topic entity.
   - The "kein" option adds no room types and is marked `exclusive: true`. A scenario with a "kein" option is optional; one without is mandatory.
@@ -106,9 +117,9 @@ Uppercase is invalid. Do not mix `general` with codes.
 
 **Matching.** A project in `ch-zh` matches `general`, `ch` and `ch-zh`, but not `ch-be`. The project stores its code on `Project.jurisdiction` (often from the parcel / ÖREB canton).
 
-**Where it applies.** Workflow, Attribute, Model, Document, UsageScenario (as before), plus ProjectGoalLevel (e.g. Minergie `ch`, DGNB `de`), RoomTypeConfiguration (national min sizes), Component (module sizes), ValueSet (explicit set wins over the attribute's jurisdiction), SolutionOption parameter sets, Requirement and Regulation (when present).
+**Where it applies.** Workflow, Attribute, Model, Document, UsageScenario (as before), plus ProjectGoalLevel (e.g. Minergie `ch`, DGNB `de`), RoomTypeConfiguration (national min sizes), Component (module sizes), ConstructionMethod, ValueSet (explicit set wins over the attribute's jurisdiction), SolutionOption parameter sets, Requirement and Regulation (when present).
 
-**Editions.** `edition`, `valid_from` and `valid_until` on ValueSet, RoomTypeConfiguration, Component, Requirement and Regulation pin the norm edition. A solution may set `check_date` in `check.yaml` (default today); matching uses jurisdiction and that date. Two configurations of the same room type must not share the same jurisdiction with overlapping validity.
+**Editions.** `edition`, `valid_from` and `valid_until` on ValueSet, RoomTypeConfiguration, Component, ConstructionMethod, Requirement and Regulation pin the norm edition. A solution may set `check_date` in `check.yaml` (default today); matching uses jurisdiction and that date. Two configurations of the same room type must not share the same jurisdiction with overlapping validity.
 
 **Solution-box parameters.** Each option lists `{jurisdiction, values}` sets. Generators take the most specific match (`ch-zh` before `ch` before `general`). A parameter key used in one set must exist in the `general` set or in every country set of that option.
 
@@ -128,7 +139,12 @@ Uppercase is invalid. Do not mix `general` with codes.
 
 **Product sheets (`ProductSheet`)** describe the abstract product classes that element attributes select (wall separator, floor covering, window connector and so on). The [pragmatic BIM data contract](https://schema.pragmaticbim.ch/) identifies the class: notation, a short definition of what it is, hierarchy, and crosswalks to KBOB, BKP and materials. The Reference describes it: a sheet carries `name` (German and English match the contract label), `product_classification` (scheme + code, e.g. `AbstractWallSeparatorProduct` / `SWP-MASONRY`), a required `tender_text`, and optional `application_notes`, `picture_link` and `attachment_link`. The definition is not repeated on the sheet. The id is `pragmaticbim:product/` plus the lower-case code, and there is one sheet per top concept; LCA layer concepts get none.
 
-**Construction methods (`ConstructionMethod`)** describe how a product class is built on site: an ordered list of steps with required and produced construction states, checklists, tolerances, hold points and requirement links. The id is `pragmaticbim:method/` plus an English kebab slug. `product` is the primary product sheet, `trade` the leading trade, `result` the element(s) delivered (may be empty), and `preconditions` are shared site gates defined in the Reference as `construction-methods/_site-gates.yaml`. Step detail lives only in the Reference; the [data contract](https://schema.pragmaticbim.ch/classification/construction-method.html) publishes the generated SKOS index and product/element mappings.
+**Construction methods (`ConstructionMethod`)** describe how a product class is built on site. Distinct from `Workflow` (a BIM use case): a method is a Bauverfahren catalog template; progress on a placed element is not stored here. The id is `pragmaticbim:method/` plus an English kebab slug. `product` is the primary product sheet, `trade` the leading trade, `result` the element(s) delivered (may be empty), and `preconditions` are shared site gates defined in the Reference as `construction-methods/_site-gates.yaml`. The [data contract](https://schema.pragmaticbim.ch/classification/construction-method.html) publishes the generated SKOS index and product/element mappings; step prose lives in the Reference YAML.
+
+  - **Steps (`MethodStep`)** run in execution order. Each step `requires` construction states and `produces` new ones. Every required state is either produced by an earlier step of the same method or listed in `preconditions`. States produced by one method can be required by another, so trades chain without naming each other.
+  - A step may `adds_products` / `adds_elements` beyond the method's `result` (e.g. reinforcement, firestop), name other `trades` when the work is not the method's own trade, and carry a `checklist`, `tolerances` (`StepTolerance`: kind, optional deviation / regulation class) and an `inspection` hold point.
+  - **`meets`** links `Requirement` records the step's output is checked against (e.g. acoustic or firestop requirements).
+  - Example: `examples/construction-methods/drywall-partition-single-stud.yaml` (frame → reinforcement → board A → services hold → board B → firestop).
 
 **Construction details (`ConstructionDetail`)** describe a standard detail at the interface between elements as a parametric 2D section that a solver can draw. See [Construction details](#construction-details).
 
@@ -266,33 +282,34 @@ Open: zone and system kinds are placeholder enums until Elementplan has zone and
 
 ## What Is Included
 
-- `schema/elementplan.linkml.yaml`: main Elementplan LinkML schema (including solution-box dimensions)
-- `schema/solution.linkml.yaml`: solution (authoring) schema, see above
-- `scripts/check_solution.py`: checks a solution project folder
-- `examples/solution-dimensions/`: solution-box catalog rows
-- `examples/solutions/`: shared `site/` plus per-solution folders
-- `examples/requirements/`, `examples/regulations/`, `examples/derived-values/`: requirements, the norms they cite, and derived condition values
-- `shacl/patterns/`, `shacl/generated/`: SHACL templates and compiled shapes
-- `scripts/generate_shacl.py`: compiles requirement YAML to SHACL Turtle
+- `schema/elementplan.linkml.yaml`: main Elementplan LinkML schema (programme, delivery, products, construction methods, requirements, solution-box dimensions)
+- `schema/solution.linkml.yaml`: solution (authoring / import) schema
 - `schema/ifc/`: generated IFC vocabulary modules used alongside the schema
-- `examples/`: sample usage scenarios and a unified room/container type graph with explicit configurations (Wohnen, Flughafen), project goals, workflows, elements, values, domains, models, documents, phases, and product sheets
-- `examples/`: sample uses, usage scenarios and a unified room/container type graph with explicit configurations (Wohnen, Flughafen), project goals, workflows, elements, values, domains, models, documents, and phases
-- `scripts/schema_check.sh`: local schema validation entry point
+- `examples/`: sample catalog records — uses, usage scenarios, room/container types, components, project goals, workflows, elements, values, domains, models, documents, phases, product sheets, construction methods, requirements, regulations, derived values, solution dimensions and solutions
+- `examples/construction-methods/`: Bauverfahren examples (e.g. single-stud drywall partition)
+- `examples/requirements/`, `examples/regulations/`, `examples/derived-values/`: requirements, the norms they cite, and derived condition values
+- `examples/solution-dimensions/`, `examples/solutions/`: solution-box catalog rows; shared `site/` plus per-solution folders
+- `shacl/patterns/`, `shacl/generated/`: SHACL templates and compiled shapes
+- `scripts/schema_check.sh`: local schema validation entry point (`make schema-check`)
+- `scripts/validate_reference.py`: validate a pragmaticBIM-reference checkout against this schema
+- `scripts/generate_shacl.py`: compiles requirement YAML to SHACL Turtle
+- `scripts/check_solution.py`: checks a solution project folder
 - `.github/workflows/schema-check.yml`: GitHub Actions workflow for automatic validation
 
 ## Schema Check
 
-The repository includes a minimal validation pipeline that checks:
+The repository includes a validation pipeline that checks:
 
 - all YAML files in `schema/` parse correctly
 - the main LinkML schema passes LinkML metamodel validation
 - the main LinkML schema can be compiled to JSON Schema
-- schema contracts for the `RoomType` graph (`room_type_kind`, `extends`, `contains`, `legacy_ids`), tagged `UsageScenario` records, inline option `target`/`adds`/relationships, boundary-level `activated_room_types`, explicit room configurations, and the requirements-delivery classes
+- schema contracts for the `RoomType` graph (`room_type_kind`, `extends`, `contains`, `legacy_ids`), tagged `UsageScenario` records, inline option `target`/`adds`/relationships, boundary-level `activated_room_types`, explicit room configurations, product sheets, construction methods, and the requirements-delivery classes
 - every room graph, scenario, option, goal-level, use, and legacy-alias reference points to an existing id; specialization and containment graphs are acyclic
 - every example record validates against the compiled JSON Schema with closed classes, so unknown fields fail
 - every scenario has a `scope`; every container lists exactly one use; a `unit` scenario only targets unit types of its uses
 - project goals carry `group`, `uses` and `allows_multiple`, levels carry `exclusive`, uses carry `typical_levels` and `reference_quantity`; picking two levels of a single-choice goal, or an exclusive level with another, fails project validation
 - equipment and openings reference existing components, room types, goal levels and options, and each `connects_to` sets exactly one target
+- component placement conventions: non-negative lengths, wall hosts with `edge_kinds`, and parameter names the component defines
 
 Run the check locally with:
 
@@ -306,8 +323,11 @@ make schema-check
 To check a pragmaticBIM-reference checkout against this schema:
 
 ```bash
-python scripts/validate_reference.py ../pragmaticBIM-reference                 # room_types, usage_scenarios, components
-python scripts/validate_reference.py ../pragmaticBIM-reference uses project_goals  # any dataset collection
+python scripts/validate_reference.py ../pragmaticBIM-reference
+# defaults: room_types, usage_scenarios, components, product_sheets
+
+python scripts/validate_reference.py ../pragmaticBIM-reference uses project_goals construction_methods requirements
+# any dataset collection the schema models
 ```
 
 It also reports container room types that list more than one use, which the generated JSON Schema cannot express.
@@ -320,19 +340,41 @@ It also reports container room types that list more than one use, which the gene
 |-- LICENSE
 |-- Makefile
 |-- README.md
-|-- examples/          # usage scenarios, room/container types, components, goals, requirements
+|-- docs/                 # datamodel diagrams, meta-model notes
+|-- examples/
+|   |-- components/
+|   |-- construction-methods/
+|   |-- derived-values/
+|   |-- documents/
+|   |-- domains/
+|   |-- elements/
+|   |-- models/
+|   |-- phases/
+|   |-- product-sheets/
+|   |-- project-goals/
+|   |-- regulations/
+|   |-- requirements/
+|   |-- room-types/
+|   |-- solution-dimensions/
+|   |-- solutions/        # site/ + per-solution folders
+|   |-- usage-scenarios/
+|   |-- uses/
+|   |-- values/
+|   `-- workflows/
 |-- schema/
-`-- scripts/
-    |-- schema_check.sh
-    `-- validate_reference.py
+|   |-- elementplan.linkml.yaml
+|   |-- solution.linkml.yaml
+|   `-- ifc/
+|-- scripts/
+|   |-- schema_check.sh
+|   |-- validate_reference.py
+|   |-- generate_shacl.py
+|   |-- check_solution.py
+|   `-- component_checks.py
+`-- shacl/
+    |-- patterns/
+    `-- generated/
 ```
-
-## Suggested GitHub Setup
-
-1. Create a new repository, for example `pragmaticbim-elementplan-schema`.
-2. Copy these files into that repository.
-3. Initialize git and push to GitHub.
-4. Enable branch protection if you want the schema check to be required before merge.
 
 ## License
 
