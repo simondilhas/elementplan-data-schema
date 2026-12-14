@@ -24,8 +24,8 @@ assemblies:
   bottom: view.bottom
   top: 0
   layers:
-  - {key: masonry, material: masonry, thickness: wall_thickness}
-  - {key: plaster, material: gypsum, thickness: 0.015, name: {de: Innenputz, en: Interior plaster}}
+  - {key: masonry, material: masonry, product_class: SWP-MASONRY, thickness: wall_thickness}
+  - {key: plaster, material: gypsum, product_class: WCP-SEAMLESS-COATING, thickness: 0.015, name: {de: Innenputz, en: Interior plaster}}
 - key: cladding
   element: pragmaticbim:element/architecture-wall-cladding-exterior
   product: pragmaticbim:product/facp-render-etics-wdvs
@@ -34,13 +34,14 @@ assemblies:
   bottom: view.bottom
   top: wall.top
   layers:
-  - {key: render, material: render, thickness: 0.01, top: wall.top + 0.015, name: {de: Aussenputz, en: Exterior render}}
-  - {key: insulation, material: insulation, thickness: insulation_thickness}
+  - {key: render, material: render, product_class: FaCP-RENDER-ETICS-RENDER, thickness: 0.01, top: wall.top + 0.015, name: {de: Aussenputz, en: Exterior render}}
+  - {key: insulation, material: insulation, product_class: FaCP-RENDER-ETICS-INS, thickness: insulation_thickness}
 parts:
 - key: frame
   name: {de: Fensterrahmen, en: Window frame}
   kind: block
   material: timber
+  product_class: WICP-WOOD-METAL-FRAME
   element: pragmaticbim:element/architecture-window-exterior
   product: pragmaticbim:product/wicp-wood-metal
   left: wall.left
@@ -51,6 +52,7 @@ parts:
   name: {de: Flügelrahmen, en: Sash}
   kind: block
   material: timber
+  product_class: WICP-WOOD-METAL-FRAME
   element: pragmaticbim:element/architecture-window-exterior
   left: frame.left + 0.015
   right: frame.right + 0.01
@@ -60,6 +62,7 @@ parts:
   name: {de: Verglasung, en: Glazing}
   kind: block
   material: glass
+  product_class: WICP-WOOD-METAL-GLAZING-2P
   element: pragmaticbim:element/architecture-window-exterior
   left: sash.left + 0.015
   right: sash.right - 0.02
@@ -69,6 +72,7 @@ parts:
   name: {de: Fugendämmung, en: Joint insulation}
   kind: block
   material: foam
+  product_class: JTP-JOINT-FOAM
   left: frame.left
   right: frame.right
   bottom: wall.top
@@ -77,6 +81,7 @@ parts:
   name: {de: Dämmkeil, en: Insulation wedge}
   kind: polygon
   material: insulation
+  product_class: JTP-INSULATION-PIECE
   path:
   - {x: cladding.insulation.left, y: wall.top}
   - {x: frame.left, y: wall.top}
@@ -86,6 +91,7 @@ parts:
   name: {de: Zweite Dichtungsebene, en: Secondary sealing layer}
   kind: sheet
   material: membrane
+  product_class: JTP-WATERPROOFING-STRIP
   thickness: 0.002
   path:
   - {x: cladding.left, y: wall.top + 0.016}
@@ -95,6 +101,7 @@ parts:
   name: {de: Fensterbank Metall, en: Metal sill}
   kind: sheet
   material: steel
+  product_class: JTP-METAL-SILL
   thickness: 0.002
   path:
   - {x: cladding.left - sill_overhang, y: wall.top - 0.015}
@@ -105,6 +112,7 @@ parts:
   name: {de: Luftdichtes Anschlussband, en: Airtight tape}
   kind: sheet
   material: membrane
+  product_class: JTP-AIRTIGHT-TAPE
   thickness: 0.001
   path:
   - {x: frame.right, y: frame.bottom + 0.015}
@@ -114,6 +122,7 @@ parts:
   name: {de: Mörtelbett, en: Mortar bed}
   kind: block
   material: mortar
+  product_class: JTP-MORTAR-BED
   left: frame.right
   right: wall.right
   bottom: wall.top
@@ -122,6 +131,7 @@ parts:
   name: {de: Fensterbrett, en: Window board}
   kind: block
   material: timber
+  product_class: JTP-WINDOW-BOARD
   left: frame.right
   right: wall.right + 0.03
   bottom: board_bedding.top
@@ -130,6 +140,7 @@ parts:
   name: {de: Rahmenschraube, en: Frame screw}
   kind: fixing
   material: steel
+  product_class: JTP-SCREW
   thickness: 0.007
   path:
   - {x: frame.left + 0.045, y: frame.top}

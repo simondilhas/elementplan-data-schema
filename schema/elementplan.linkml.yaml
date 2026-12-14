@@ -2078,6 +2078,14 @@ classes:
       material:
         range: DetailMaterialEnum
         required: true
+      product_class:
+        range: string
+        pattern: "^[A-Z][A-Za-z]+-[A-Z0-9]+(-[A-Z0-9]+)*$"
+        description: >-
+          Notation of the item's own product class in the data contract, as
+          specific as it exists, e.g. FaCP-RENDER-ETICS-INS or JTP-SCREW. Links
+          the item to material and KBOB mappings. Not for material air. Omit it
+          when the contract has no class yet; the gap is then reported.
       product:
         range: ProductSheet
         inlined: false
@@ -2128,6 +2136,14 @@ classes:
       material:
         range: DetailMaterialEnum
         required: true
+      product_class:
+        range: string
+        pattern: "^[A-Z][A-Za-z]+-[A-Z0-9]+(-[A-Z0-9]+)*$"
+        description: >-
+          Notation of the item's own product class in the data contract, as
+          specific as it exists, e.g. FaCP-RENDER-ETICS-INS or JTP-SCREW. Links
+          the item to material and KBOB mappings. Not for material air. Omit it
+          when the contract has no class yet; the gap is then reported.
       name:
         range: LocalizedText
         inlined: true
@@ -2173,6 +2189,14 @@ classes:
       material:
         range: DetailMaterialEnum
         required: true
+      product_class:
+        range: string
+        pattern: "^[A-Z][A-Za-z]+-[A-Z0-9]+(-[A-Z0-9]+)*$"
+        description: >-
+          Notation of the item's own product class in the data contract, as
+          specific as it exists, e.g. FaCP-RENDER-ETICS-INS or JTP-SCREW. Links
+          the item to material and KBOB mappings. Not for material air. Omit it
+          when the contract has no class yet; the gap is then reported.
       element:
         range: Element
         inlined: false

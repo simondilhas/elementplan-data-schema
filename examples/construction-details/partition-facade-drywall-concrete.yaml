@@ -24,8 +24,8 @@ assemblies:
   bottom: view.bottom
   top: view.top
   layers:
-  - {key: concrete, material: concrete, thickness: wall_thickness}
-  - {key: plaster, material: gypsum, thickness: 0.01, name: {de: Innenputz, en: Interior plaster}}
+  - {key: concrete, material: concrete, product_class: SWP-INSITU-CONCRETE, thickness: wall_thickness}
+  - {key: plaster, material: gypsum, product_class: WCP-SEAMLESS-COATING, thickness: 0.01, name: {de: Innenputz, en: Interior plaster}}
 - key: cladding
   element: pragmaticbim:element/architecture-wall-cladding-exterior
   product: pragmaticbim:product/facp-render-etics-wdvs
@@ -34,8 +34,8 @@ assemblies:
   bottom: view.bottom
   top: view.top
   layers:
-  - {key: render, material: render, thickness: 0.01, name: {de: Aussenputz, en: Exterior render}}
-  - {key: insulation, material: insulation, thickness: insulation_thickness}
+  - {key: render, material: render, product_class: FaCP-RENDER-ETICS-RENDER, thickness: 0.01, name: {de: Aussenputz, en: Exterior render}}
+  - {key: insulation, material: insulation, product_class: FaCP-RENDER-ETICS-INS, thickness: insulation_thickness}
 - key: partition
   element: pragmaticbim:element/architecture-wall-interior
   product: pragmaticbim:product/swp-drywall
@@ -53,6 +53,7 @@ parts:
   name: {de: Anschlussdichtung, en: Decoupling strip}
   kind: block
   material: foam
+  product_class: JTP-DECOUPLING-STRIP
   left: wall.concrete.right
   right: wall.concrete.right + joint
   bottom: partition.core.bottom
@@ -71,6 +72,7 @@ parts:
   name: {de: Fugendichtung Seite A, en: Sealant side A}
   kind: block
   material: sealant
+  product_class: JTP-SEALANT
   left: wall.concrete.right
   right: partition.board_a.left
   bottom: partition.board_a.bottom
@@ -80,6 +82,7 @@ parts:
   name: {de: Fugendichtung Seite B, en: Sealant side B}
   kind: block
   material: sealant
+  product_class: JTP-SEALANT
   left: wall.concrete.right
   right: partition.board_b.left
   bottom: partition.board_b.bottom
@@ -89,6 +92,7 @@ parts:
   name: {de: Dübel, en: Anchor}
   kind: fixing
   material: steel
+  product_class: JTP-ANCHOR
   thickness: 0.006
   path:
   - {x: stud_web.right, y: 0}

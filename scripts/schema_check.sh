@@ -1637,7 +1637,27 @@ record = copy.deepcopy(jamb)
 record["functions"].append({"function": "IFN-THERMAL", "path": ["cladding.gap"]})
 if not any("is air" in message for message in detail_errors(record)):
     raise SystemExit("Detail check must report a function fulfilled by air.")
+# Product classes: gaps are reported, and not allowed on active details.
+from detail_solver import product_class_errors, product_class_gaps
+
+if product_class_gaps(sill):
+    raise SystemExit(f"The window sill example must name a product class for every item: {product_class_gaps(sill)}")
+if "cladding.gap" in product_class_gaps(jamb):
+    raise SystemExit("Air must not be reported as an item without product class.")
+record = detail_variant(lambda r, p: (p["screw"].pop("product_class"), r.update(status="active")))
+if product_class_gaps(record) != ["screw"] or not any("screw has no product_class" in m for m in product_class_errors(record)):
+    raise SystemExit("An active detail with an unclassified item must be reported.")
+record = detail_variant(lambda r, p: None)
+if product_class_errors(record, {}) == [] or product_class_errors(record, dict.fromkeys(("X",), False)) == []:
+    raise SystemExit("A product class that is not in the data contract must be reported.")
+if not any("is deprecated" in m for m in product_class_errors(record, {"JTP-SCREW": True})):
+    raise SystemExit("A deprecated product class must be reported.")
+for record in dataset["construction_details"]:
+    gaps = product_class_gaps(record)
+    print(f"Product classes {record['id']}: {f'missing for ' + ', '.join(gaps) if gaps else 'complete'}")
+
 for label, change in (
+    ("malformed product class", lambda r, p: p["screw"].update(product_class="screw")),
     ("unknown material", lambda r, p: p["frame"].update(material="wood")),
     ("malformed expression", lambda r, p: p["frame"].update(left="wall.left * 2")),
     ("malformed detail type", lambda r, p: r.update(detail_type="window sill")),

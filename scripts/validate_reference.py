@@ -1,6 +1,10 @@
 """Validate a pragmaticBIM-reference checkout against the Elementplan schema.
 
-Usage: python scripts/validate_reference.py PATH/TO/pragmaticBIM-reference [collection ...]
+Usage: python scripts/validate_reference.py PATH/TO/pragmaticBIM-reference [collection ...] [--contract PATH]
+
+With --contract, a checkout of the pragmatic BIM data contract, the product
+classes of construction details must exist there and not be deprecated. Items
+without a product class are listed; they are errors only for status active.
 
 Assembles an ElementplanDataset from the reference folders and validates it
 with the JSON Schema generated from schema/elementplan.linkml.yaml (closed
@@ -29,6 +33,7 @@ from linkml.generators.jsonschemagen import JsonSchemaGenerator
 
 from component_checks import parameter_reference_errors
 from detail_solver import check as detail_errors
+from detail_solver import load_product_classes, product_class_errors, product_class_gaps
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "schema" / "elementplan.linkml.yaml"
@@ -123,6 +128,17 @@ def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 2
+    product_classes = None
+    if "--contract" in argv:
+        at = argv.index("--contract")
+        if at + 1 == len(argv):
+            print("--contract needs a path")
+            return 2
+        product_classes = load_product_classes(Path(argv[at + 1]))
+        if not product_classes:
+            print(f"no product classes found in {argv[at + 1]}")
+            return 2
+        argv = argv[:at] + argv[at + 2 :]
     reference = Path(argv[0])
     collections = tuple(argv[1:]) or DEFAULT
     # Requirements resolve against uses / elements / room_types / regulations / workflows when present.
@@ -144,9 +160,12 @@ def main(argv: list[str]) -> int:
             print(message)
     if not errors:  # the solver expects records that match the schema
         for detail in dataset.get("construction_details") or []:
-            for message in detail_errors(detail):
+            for message in detail_errors(detail) + product_class_errors(detail, product_classes):
                 errors.append(message)
                 print(message)
+            gaps = product_class_gaps(detail)
+            if gaps and detail.get("status") != "active":
+                print(f"{detail['id']}: {len(gaps)} item(s) without product class: {', '.join(gaps)}")
     extra = container_use_errors(dataset.get("room_types", []))
     for message in extra:
         print(f"room_types: {message}")

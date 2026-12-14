@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.base import BaseGeometry
@@ -258,3 +259,51 @@ def check(record: dict, values: dict[str, float] | None = None) -> list[str]:
         if "max" in d and length > d["max"] + 1e-9:
             errors.append(f"dimension {label}: {length:.3f} m is above the maximum {d['max']} m")
     return [f"{record['id']}: {message}" for message in errors]
+
+
+def classified_items(record: dict) -> dict[str, str | None]:
+    """Product class notation per item key, None where it is missing. Air needs none."""
+    items: dict[str, str | None] = {}
+    for a in record["assemblies"]:
+        for layer in a["layers"]:
+            key = f"{a['key']}.{layer['key']}"
+            if layer["material"] != "air":
+                items[key] = layer.get("product_class")
+            if "members" in layer:
+                items[f"{key}.members"] = layer["members"].get("product_class")
+    for part in record.get("parts") or []:
+        if part["material"] != "air":
+            items[part["key"]] = part.get("product_class")
+    return items
+
+
+def product_class_gaps(record: dict) -> list[str]:
+    """Keys of items without a product class."""
+    return [key for key, notation in classified_items(record).items() if notation is None]
+
+
+def product_class_errors(record: dict, known: dict[str, bool] | None = None) -> list[str]:
+    """Rules for product classes. known maps notations of the data contract to True when deprecated."""
+    errors = []
+    if record.get("status") == "active":
+        errors += [f"{key} has no product_class, required for status active" for key in product_class_gaps(record)]
+    for key, notation in classified_items(record).items():
+        if known is not None and notation is not None:
+            if notation not in known:
+                errors.append(f"{key}: product class {notation} is not in the data contract")
+            elif known[notation]:
+                errors.append(f"{key}: product class {notation} is deprecated in the data contract")
+    return [f"{record['id']}: {message}" for message in errors]
+
+
+def load_product_classes(contract: Path) -> dict[str, bool]:
+    """Product class notations in a checkout of the data contract, True when deprecated."""
+    from rdflib import Graph
+    from rdflib.namespace import OWL, SKOS
+
+    known: dict[str, bool] = {}
+    for path in sorted((contract / "classification").glob("abstract-*-product-classification/*.skos.ttl")):
+        graph = Graph().parse(path, format="turtle")
+        for concept, notation in graph.subject_objects(SKOS.notation):
+            known[str(notation)] = any(value.toPython() is True for value in graph.objects(concept, OWL.deprecated))
+    return known
