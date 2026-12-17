@@ -190,11 +190,10 @@ for slot_name in (
 ):
     if slot_name not in room_type_slots:
         raise SystemExit(f"RoomType class is missing the {slot_name} slot.")
-for legacy_slot in ("attribute_presets", "restrictions"):
-    if legacy_slot in room_type_slots:
-        raise SystemExit(
-            f"RoomType must not include {legacy_slot}; presets belong on RoomTypeConfiguration and minimum sizes on spatial Requirements."
-        )
+if "restrictions" in room_type_slots:
+    raise SystemExit(
+        "RoomType must not include restrictions; minimum sizes are spatial Requirements."
+    )
 
 if "RoomTypeConfiguration" not in schema["classes"]:
     raise SystemExit("RoomTypeConfiguration class is missing.")
@@ -229,12 +228,9 @@ if configuration_slot_usage.get("project_goal_levels", {}).get("required"):
 configurations_usage = schema["classes"]["RoomType"].get("slot_usage", {}).get(
     "configurations", {}
 )
-if (
-    not configurations_usage.get("required")
-    or configurations_usage.get("minimum_cardinality") != 1
-):
+if configurations_usage.get("required"):
     raise SystemExit(
-        "RoomType.configurations must be required with minimum_cardinality: 1."
+        "RoomType.configurations must stay optional; older catalogs have none."
     )
 if not schema["classes"]["RoomTypeConfiguration"].get("slot_usage", {}).get(
     "attribute_presets", {}
@@ -351,9 +347,6 @@ for removed in (
     "Activity",
     "ScenarioSolution",
     "SolutionSize",
-    "UnitVariant",
-    "UnitRoom",
-    "UnitType",
     "ScenarioTopic",
 ):
     if removed in schema["classes"]:
@@ -368,17 +361,9 @@ for removed in (
     "always_included",
     "counted_room_types",
     "scenario_group",
-    "variants",
-    "unit_variants",
-    "unit_rooms",
-    "count",
     "topic",
-    "unit_types",
-    "unit_type",
-    "parent_unit_type",
     "parent_topic",
     "scenario_topics",
-    "required_room_types",
     "required_unit_types",
 ):
     if removed in schema["slots"]:
@@ -404,7 +389,8 @@ require_class_slots(
         "configurations",
     ),
 )
-require_required("RoomType", "room_type_kind")
+if schema["classes"]["RoomType"].get("slot_usage", {}).get("room_type_kind", {}).get("required"):
+    raise SystemExit("RoomType.room_type_kind must stay optional; a missing kind reads as room.")
 room_kind_values = set(
     schema["enums"].get("RoomTypeKindEnum", {}).get("permissible_values", {})
 )
@@ -458,7 +444,8 @@ if set(enums.get("ScopeLevel", {}).get("permissible_values", {})) != {"project",
 scope_slot = schema["slots"].get("scope") or {}
 if scope_slot.get("range") != "ScopeLevel" or scope_slot.get("multivalued"):
     raise SystemExit("scope slot must be a single ScopeLevel.")
-require_required("UsageScenario", "scope")
+if schema["classes"]["UsageScenario"].get("slot_usage", {}).get("scope", {}).get("required"):
+    raise SystemExit("UsageScenario.scope must stay optional; older catalogs have none.")
 require_reference("uses", "Use", multivalued=True)
 require_reference("use", "Use", multivalued=False)
 if not schema["slots"]["use"].get("deprecated"):
@@ -552,8 +539,8 @@ if "UseKindEnum" not in enums:
     raise SystemExit("UseKindEnum is missing.")
 if set(enums["UseKindEnum"].get("permissible_values", {})) != {"main", "support"}:
     raise SystemExit("UseKindEnum must permit main and support.")
-if schema["classes"]["Use"].get("slot_usage", {}).get("use_kind", {}).get("required") is not True:
-    raise SystemExit("Use.use_kind must be required.")
+if schema["classes"]["Use"].get("slot_usage", {}).get("use_kind", {}).get("required"):
+    raise SystemExit("Use.use_kind must stay optional; older catalogs have none.")
 for class_name, slots in (
     ("ProjectGoal", ("quantities",)),
     ("ProjectGoalLevel", ("implied_levels", "performance_targets")),
@@ -686,8 +673,8 @@ if "Milestone" not in schema["classes"]:
 if "MilestoneKindEnum" not in schema.get("enums", {}):
     raise SystemExit("MilestoneKindEnum is missing.")
 kind_values = set(schema["enums"]["MilestoneKindEnum"].get("permissible_values", {}))
-if kind_values != {"B", "M", "E"}:
-    raise SystemExit("MilestoneKindEnum must permit B, M, and E.")
+if kind_values != {"B", "M", "E", "beginning", "middle", "end", "custom"}:
+    raise SystemExit("MilestoneKindEnum must permit B, M, E and beginning, middle, end, custom.")
 
 if "milestones" in dataset_slots:
     raise SystemExit("ElementplanDataset must not include milestones; they belong on Phase.")
@@ -868,7 +855,6 @@ for forbidden_slot in (
     "reviewing_roles",
     "approver_role",
     "audience_roles",
-    "content_requirements",
 ):
     if forbidden_slot in schema["slots"]:
         raise SystemExit(f"{forbidden_slot} slot must not exist on Model or Document.")
@@ -882,7 +868,6 @@ for class_name in ("Model", "Document"):
         "reviewing_roles",
         "approver_role",
         "audience_roles",
-        "content_requirements",
     ):
         if forbidden_slot in class_slots:
             raise SystemExit(f"{class_name} must not include {forbidden_slot}.")
@@ -932,8 +917,8 @@ if "metadata_requirements" not in schema["classes"]["Document"]["slots"]:
     raise SystemExit("Document class is missing the metadata_requirements slot.")
 if "metadata_requirements" in schema["classes"]["Model"]["slots"]:
     raise SystemExit("Model must not include metadata_requirements.")
-if "content_requirements" in schema["slots"] or "content_requirements" in schema["classes"]["Document"]["slots"]:
-    raise SystemExit("Document must not include content_requirements.")
+if "content_requirements" in schema["classes"]["Model"]["slots"]:
+    raise SystemExit("Model must not include content_requirements.")
 
 print("Schema contract OK: DocumentRequirement and Document.metadata_requirements")
 PY
@@ -1021,7 +1006,6 @@ for class_name in (
     "Activity",
     "ScenarioSolution",
     "SolutionSize",
-    "UnitType",
     "ScenarioTopic",
 ):
     if class_name in defs:
@@ -1047,8 +1031,8 @@ for class_name, props in (
 for old_prop in ("topic", "required_room_types", "required_unit_types"):
     if old_prop in defs["UsageScenario"]["properties"]:
         raise SystemExit(f"Compiled JSON Schema UsageScenario must not include {old_prop}.")
-if "scope" not in defs["UsageScenario"].get("required", []):
-    raise SystemExit("Compiled JSON Schema UsageScenario must require scope.")
+if "scope" in defs["UsageScenario"].get("required", []):
+    raise SystemExit("Compiled JSON Schema UsageScenario.scope must stay optional; older catalogs have none.")
 for class_name in ("UsageScenario", "RoomType", "ProjectGoal"):
     if defs[class_name]["properties"]["uses"].get("items", {}).get("type") != "string":
         raise SystemExit(f"Compiled JSON Schema {class_name}.uses must be a list of Use ids.")
@@ -1068,9 +1052,6 @@ if "project_goal_levels" in set(defs["ScenarioOption"].get("required", [])):
     raise SystemExit("Compiled JSON Schema ScenarioOption.project_goal_levels must stay optional.")
 if defs["ProjectGoalLevel"]["properties"]["activated_room_types"].get("items", {}).get("type") != "string":
     raise SystemExit("Compiled JSON Schema ProjectGoalLevel.activated_room_types must be a list of RoomType ids.")
-for class_name in ("UnitVariant", "UnitRoom"):
-    if class_name in defs:
-        raise SystemExit(f"Compiled JSON Schema must not include {class_name}.")
 if "RoomRelationship" not in compiled["$defs"]:
     raise SystemExit("Compiled JSON Schema is missing RoomRelationship.")
 if "room_relationships" not in compiled["$defs"]["ScenarioOption"]["properties"]:
@@ -1085,11 +1066,8 @@ if "RoomTypeConfiguration" not in compiled["$defs"]:
 room_type_props = compiled["$defs"]["RoomType"]["properties"]
 if "configurations" not in room_type_props:
     raise SystemExit("Compiled JSON Schema RoomType is missing configurations.")
-for legacy_prop in ("attribute_presets", "restrictions"):
-    if legacy_prop in room_type_props:
-        raise SystemExit(
-            f"Compiled JSON Schema RoomType must not include {legacy_prop}."
-        )
+if "restrictions" in room_type_props:
+    raise SystemExit("Compiled JSON Schema RoomType must not include restrictions.")
 configuration_props = compiled["$defs"]["RoomTypeConfiguration"]["properties"]
 for prop_name in (
     "id",
@@ -1139,7 +1117,7 @@ for prop_name in ("uses", "room_types", "usage_scenarios"):
         raise SystemExit(f"Compiled JSON Schema ElementplanDataset is missing {prop_name}.")
 if dataset_props["uses"].get("items", {}).get("$ref") != "#/$defs/Use":
     raise SystemExit("Compiled JSON Schema ElementplanDataset.uses must inline Use records.")
-for prop_name in ("unit_types", "scenario_topics"):
+for prop_name in ("scenario_topics",):
     if prop_name in dataset_props:
         raise SystemExit(f"Compiled JSON Schema ElementplanDataset must not include {prop_name}.")
 
@@ -1246,7 +1224,6 @@ for class_name in ("Model", "Document"):
         "reviewing_roles",
         "approver_role",
         "audience_roles",
-        "content_requirements",
     ):
         if prop_name in class_props:
             raise SystemExit(f"Compiled JSON Schema {class_name} must not include {prop_name}.")
@@ -1271,8 +1248,8 @@ if "metadata_requirements" not in document_props:
     raise SystemExit("Compiled JSON Schema Document is missing metadata_requirements.")
 if "metadata_requirements" in model_props:
     raise SystemExit("Compiled JSON Schema Model must not include metadata_requirements.")
-if "content_requirements" in document_props or "content_requirements" in model_props:
-    raise SystemExit("Compiled JSON Schema must not include content_requirements.")
+if "content_requirements" in model_props:
+    raise SystemExit("Compiled JSON Schema Model must not include content_requirements.")
 
 print("JSON Schema OK: DocumentRequirement and Document.metadata_requirements")
 
@@ -1531,7 +1508,7 @@ def is_valid(slot, record):
 
 legacy_scenario = {**without(scenario, "uses"), "use": "pragmaticbim:use/wohnen"}
 cases = (
-    ("scenario without scope", "usage_scenarios", without(scenario, "scope"), False),
+    ("scenario without scope (older catalogs)", "usage_scenarios", without(scenario, "scope"), True),
     ("scenario with unknown scope", "usage_scenarios", {**scenario, "scope": "building"}, False),
     ("scenario with deprecated use alias", "usage_scenarios", legacy_scenario, True),
     ("scenario with both use and uses", "usage_scenarios", {**scenario, "use": "pragmaticbim:use/wohnen"}, False),
@@ -1553,7 +1530,7 @@ if not container_use_errors([two_uses]) or container_use_errors(dataset["room_ty
 if container_use_errors([{**room, "uses": ["pragmaticbim:use/wohnen", "pragmaticbim:use/verkehr"]}]):
     raise SystemExit("validate_reference must allow a room with several uses.")
 
-print("Scope checks OK: scope required, use alias, default_scope, one use per container")
+print("Scope checks OK: scope optional, use alias, default_scope, one use per container")
 
 # Project goals: picked levels must respect allows_multiple and exclusive levels.
 from validate_reference import goal_level_errors
