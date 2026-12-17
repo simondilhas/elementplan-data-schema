@@ -100,10 +100,19 @@ enums:
       air:
         description: Ventilation gap or cavity. Cannot fulfil a function.
   MilestoneKindEnum:
+    description: >-
+      Where a milestone sits in its phase. Short codes B/M/E and the names
+      stored on milestone YAML (beginning, middle, end, custom) are all valid.
+      custom is an extra delivery moment between beginning and end.
     permissible_values:
       B: {}
       M: {}
       E: {}
+      # names stored on milestone YAML.
+      beginning: {}
+      middle: {}
+      end: {}
+      custom: {}
   ServiceKindEnum:
     permissible_values:
       basic:
@@ -115,6 +124,30 @@ enums:
     permissible_values:
       room: {}
       container: {}
+
+  # scenario room-graph edge semantics (Elementplan).
+  RoomRelationshipKindEnum:
+    description: >-
+      How two room types of a usage-scenario option relate. Omit on existing
+      catalogs; a missing kind with max_distance set is read as close_to.
+    permissible_values:
+      access:
+        description: Directed access from one room type to the other.
+      adjacent:
+        description: The two room types sit next to each other.
+      close_to:
+        description: The two room types stay within max_distance of each other.
+      visual_link:
+        description: Sight line between the two room types.
+      separate:
+        description: The two room types stay apart.
+
+  # scenario room-graph edge weight (Elementplan).
+  RoomRelationshipStrengthEnum:
+    description: How strongly a room relationship binds. Omit when unspecified.
+    permissible_values:
+      must: {}
+      should: {}
 
   UseKindEnum:
     description: >-
@@ -190,8 +223,8 @@ enums:
 
   BuildingHeightCategoryEnum:
     description: >-
-      Derived from spaces-gross-volume.Height: low ≤ 11 m, medium ≤ 30 m,
-      high_rise > 30 m (VKF).
+      Derived via DerivedValue FEEL (default: Height ≤ 11 m → low, ≤ 30 m →
+      medium, else high_rise; VKF). Legacy thresholds use the same bands.
     permissible_values:
       low: {}
       medium: {}
@@ -398,6 +431,25 @@ enums:
       outdoor_access:
         description: Door to a private outdoor space.
 
+  QuantityBasisEnum:
+    description: Room measure a scaled quantity is computed from.
+    permissible_values:
+      net_floor_area:
+        description: Net floor area from the room outline, falling back to NetPlannedArea.
+      peak_occupancy:
+        description: PeakOccupancy of the room configuration.
+
+  RelationshipDirectionEnum:
+    description: Which scenario room_relationships an opening follows.
+    permissible_values:
+      incoming:
+        description: Edges that lead into this room type.
+
+  OpeningFallbackEnum:
+    description: What replaces an optional opening when it is not possible.
+    permissible_values:
+      mechanical_ventilation: {}
+
   PlacementRelationEnum:
     description: >-
       How an equipment item or opening sits relative to a target. next_to:
@@ -431,25 +483,6 @@ enums:
     permissible_values:
       each_subject: {}
       each_target: {}
-
-  QuantityBasisEnum:
-    description: Room measure a scaled quantity is computed from.
-    permissible_values:
-      net_floor_area:
-        description: Net floor area from the room outline, falling back to NetPlannedArea.
-      peak_occupancy:
-        description: PeakOccupancy of the room configuration.
-
-  RelationshipDirectionEnum:
-    description: Which scenario room_relationships an opening follows.
-    permissible_values:
-      incoming:
-        description: Edges that lead into this room type.
-
-  OpeningFallbackEnum:
-    description: What replaces an optional opening when it is not possible.
-    permissible_values:
-      mechanical_ventilation: {}
 
   RequirementKindEnum:
     description: >-
@@ -512,17 +545,27 @@ enums:
       project:
         description: Project-specific brief decision or override.
       default:
-        description: Planning default or best-practice baseline.
+        description: Planning default (e.g. a provisional planning value).
+      bestpractice:
+        description: Reference best practice with no norm clause.
 
   RequirementScopeEnum:
     description: Granularity a Requirement applies at when not implied by elements or room_types.
     permissible_values:
       project: {}
+      site: {}
       building: {}
       unit: {}
       space: {}
       element: {}
-      site: {}
+
+  AreaBasisEnum:
+    description: >-
+      Non-numeric basis for a spatial room area requirement when no fixed
+      square-metre figure is prescribed.
+    permissible_values:
+      project_need:
+        description: Area follows project-specific needs (Projekterfordernis / nach Bedarf).
 
   GeometryConstraintTopicEnum:
     description: >-
@@ -867,6 +910,14 @@ slots:
       True when the goal sets a boundary condition (Rahmenbedingung), such as
       the Wohnungsmix, rather than an information goal. Omit or false for
       regular goals.
+  brief_chapter:
+    description: >-
+      Chapter of the brief document this goal or usage scenario is shown in,
+      instead of its default one (core/brief_chapters.py). A goal may name
+      goals, boundary or a boundary-condition chapter (budget, schedule, site,
+      zoning, sustainability, regulations, existing), e.g. a certification
+      goal in sustainability. A usage scenario may name operation (waste,
+      deliveries, cleaning, ...). Omit for the default chapter.
   exclusive:
     range: boolean
     description: >-
@@ -904,11 +955,6 @@ slots:
       with pbs:Requirement in the Pragmatic BIM Data Contract. One file per
       requirement under requirements/. Distinct from Element attributes
       (information requirements delivered via IDS).
-  regulations:
-    multivalued: true
-    range: Regulation
-    inlined_as_list: true
-    description: Norms and directives cited by requirements and picked in project setup.
   derived_values:
     multivalued: true
     range: DerivedValue
@@ -1037,6 +1083,13 @@ slots:
     description: >-
       Maximum distance in metres between the two room types of this edge.
       Omit when the link has no distance limit.
+  strength:
+    range: RoomRelationshipStrengthEnum
+    description: Binding strength of a usage-scenario room relationship.
+  layout:
+    range: ScenarioLayout
+    inlined: true
+    description: Optional saved arrangement of an option's room graph.
   room_types:
     multivalued: true
     range: RoomType
@@ -1106,7 +1159,8 @@ slots:
     inlined: false
     description: >-
       Complete set of workflows activated when this goal level is selected.
-      Higher levels list lower-level workflows explicitly (copied on save).
+      Each level is exclusive: only the workflows listed on that level are
+      used, so higher levels list lower-level workflows explicitly.
   workflows:
     multivalued: true
     range: Workflow
@@ -1242,6 +1296,22 @@ slots:
       Data sheets for abstract product classes. The class itself (notation,
       label, definition, hierarchy, crosswalks) is named in the pragmatic BIM
       data contract; the sheet adds name, tender text and application notes.
+  products:
+    multivalued: true
+    range: ProductSheet
+    inlined_as_list: true
+    description: >-
+      Same as product_sheets; runtime key matching the products/ GitHub folder.
+  benchmarks:
+    multivalued: true
+    range: Benchmark
+    inlined_as_list: true
+    description: Metric ranges per building use for solution checks.
+  regulations:
+    multivalued: true
+    range: Regulation
+    inlined_as_list: true
+    description: Norms and directives cited by rules and picked in project setup.
   construction_details:
     multivalued: true
     range: ConstructionDetail
@@ -1293,6 +1363,68 @@ slots:
     description: >-
       How a room of this configuration is reached and lit. Declared by the room
       the opening leads into.
+  # document contents.
+  content_requirements:
+    multivalued: true
+    range: DocumentRequirement
+    inlined_as_list: true
+    description: >-
+      Structured list of what must be inside the document (legend, scale,
+      revision table, report sections). Non-element content, distinct from
+      included_elements. Each item carries needed_in_phases and
+      needed_for_workflows like an Element attribute.
+
+  # legacy input. Read so older catalogs and projects still derive the
+  # same programme; new catalogs use container room types and
+  # activated_room_types instead.
+  activated_options:
+    multivalued: true
+    range: ScenarioOption
+    inlined: false
+    description: >-
+      Legacy. Scenario options turned on when this goal level is selected.
+      Options now name their levels in project_goal_levels.
+  unit_types:
+    multivalued: true
+    range: UnitType
+    inlined_as_list: true
+    description: Legacy. Unit types; now container room types.
+  unit_type:
+    range: UnitType
+    inlined: false
+    description: Legacy. Unit type receiving an option's rooms; now target.
+  parent_unit_type:
+    range: UnitType
+    inlined: false
+    description: Legacy. Enclosing unit type when units nest.
+  variants:
+    multivalued: true
+    range: UnitVariant
+    inlined_as_list: true
+    description: Legacy. Standard variants of a unit type; now container room types that extend it.
+  unit_rooms:
+    multivalued: true
+    range: UnitRoom
+    inlined_as_list: true
+    description: Legacy. Rooms of a unit variant with their counts; now contains.
+  unit_variants:
+    multivalued: true
+    inlined: false
+    any_of:
+      - range: UnitVariant
+      - range: UnitType
+    description: >-
+      Legacy. Unit variants or unit types an option brings or a goal level
+      activates; now activated_room_types on the level.
+  required_room_types:
+    multivalued: true
+    range: RoomType
+    inlined: false
+    description: Legacy name of adds.
+  count:
+    range: integer
+    minimum_value: 1
+    description: Legacy. Number of rooms of this room type in one unit of the variant.
 classes:
   Any:
     class_uri: linkml:Any
@@ -1383,7 +1515,6 @@ classes:
       - usage_scenarios
       - solution_dimensions
       - requirements
-      - regulations
       - derived_values
       - workflows
       - valuesets
@@ -1397,6 +1528,11 @@ classes:
       - product_sheets
       - construction_methods
       - construction_details
+      - products
+      - benchmarks
+      - regulations
+      # legacy input
+      - unit_types
     slot_usage:
       uses:
         inlined: true
@@ -1469,6 +1605,7 @@ classes:
       - scheduled_milestones
       - classifications
       - metadata_requirements
+      - content_requirements
     slot_usage:
       domain:
         required: true
@@ -1532,12 +1669,21 @@ classes:
       - legacy_ids
       - status
       - configurations
+      # legacy input
+      - attribute_presets
     slot_usage:
+      # Optional: older catalogs have neither; a missing
+      # room_type_kind reads as room.
       room_type_kind:
-        required: true
+        required: false
       configurations:
-        required: true
-        minimum_cardinality: 1
+        required: false
+      uses:
+        inlined: false
+        inlined_as_list: false
+        description: >-
+          Use of a container room type, e.g. Wohnen for a Wohnung. The
+          programme groups its units under that use.
     rules:
       - description: A container room type (unit type) has exactly one use.
         preconditions:
@@ -1627,6 +1773,8 @@ classes:
       object_type and ifc_name must be allowed values of that element.
       jurisdiction distinguishes national module sizes (e.g. 55 cm SMS kitchen
       modules in ch vs 60 cm EU).
+      Optional picture_link and attachment_link are catalog previews at default
+      parameters; placement always uses representation.plan_symbol and parameters.
     slots:
       - id
       - code
@@ -1634,6 +1782,8 @@ classes:
       - name
       - definition
       - element
+      - picture_link
+      - attachment_link
       - comment
       - status
       - jurisdiction
@@ -1715,6 +1865,70 @@ classes:
         required: true
       tender_text:
         required: true
+
+  Benchmark:
+    description: >-
+      Indicative metric ranges for one building use (e.g. Wohnen, Büro), used
+      by solution checks. One YAML file per use under benchmarks/.
+    slots:
+      - id
+      - status
+      - name
+    attributes:
+      use:
+        range: string
+        required: true
+        description: Id of the use these ranges apply to.
+      ranges:
+        range: BenchmarkRange
+        multivalued: true
+        inlined_as_list: true
+        required: true
+
+  BenchmarkRange:
+    description: One metric band (min / max / target) with a source or comment.
+    attributes:
+      metric:
+        range: string
+        required: true
+      min:
+        range: float
+      max:
+        range: float
+      target:
+        range: float
+      source:
+        range: string
+      comment:
+        range: LocalizedText
+        inlined: true
+
+  Regulation:
+    description: >-
+      A norm or directive (SIA, VKF, IFC, …) that rules cite and that projects
+      can select in the Goals step. Inventory annexes under regulations/ keep
+      extra nested keys the editor does not reshape.
+    slots:
+      - id
+      - code
+      - status
+      - name
+      - jurisdiction
+      - edition
+      - valid_from
+      - valid_until
+    attributes:
+      publisher:
+        range: string
+      access:
+        range: string
+        description: free or licensed
+      url:
+        range: string
+      superseded_by:
+        range: string
+      default_for:
+        range: string
 
   ConstructionMethod:
     description: >-
@@ -2495,6 +2709,14 @@ classes:
       max:
         range: float
 
+  NumericRange:
+    description: Closed interval; give min, max or both.
+    attributes:
+      min:
+        range: float
+      max:
+        range: float
+
   PlacementTarget:
     description: >-
       What a placement constraint measures against: equipment of a function,
@@ -2625,6 +2847,13 @@ classes:
         range: ParamOverride
         multivalued: true
         inlined: true
+      requirements:
+        range: Requirement
+        multivalued: true
+        inlined: false
+        description: >-
+          Requirement ids this opening row must satisfy. Placement bodies
+          live on the Requirement (target.placement_*).
       glazing_to_floor_ratio_min:
         range: float
         description: Minimum glazing area as a share of net floor area (daylight openings).
@@ -2636,13 +2865,6 @@ classes:
       unless:
         range: Condition
         inlined: true
-      requirements:
-        range: Requirement
-        multivalued: true
-        inlined: false
-        description: >-
-          Requirement ids this opening row must satisfy. Placement bodies
-          live on the Requirement (target.placement_*).
 
   RoomRelationship:
     description: >-
@@ -2652,11 +2874,15 @@ classes:
       distance in metres between the two room types. Inlined on the option, so it
       has no id of its own. Either end may be a room type that is not also
       listed in adds (e.g. the living room a balcony is reached from).
+      kind and strength are optional; existing catalogs omit them.
     slots:
       - from_room_type
       - to_room_type
       - name
       - max_distance
+      # optional edge semantics
+      - kind
+      - strength
     slot_usage:
       from_room_type:
         required: true
@@ -2667,6 +2893,15 @@ classes:
         description: >-
           Optional label for this edge (e.g. Zugang). Omit when the edge is
           only the link.
+      kind:
+        required: false
+        range: RoomRelationshipKindEnum
+        description: >-
+          access, adjacent, close_to, visual_link or separate. Omit to keep
+          the legacy reading: max_distance set means close_to, otherwise access.
+      strength:
+        required: false
+        description: must or should. Omit when the edge has no stated strength.
 
   OptionSize:
     description: >-
@@ -2864,6 +3099,11 @@ classes:
         range: float
         minimum_value: 0
         description: Maximum net floor area per room or unit in square metres.
+      area_basis:
+        range: AreaBasisEnum
+        description: >-
+          Explicit non-numeric area basis (e.g. project_need / Projekterfordernis)
+          when the room area is intentionally left to project needs rather than fixed.
       area_tolerance:
         range: float
         minimum_value: 0
@@ -3107,45 +3347,11 @@ classes:
       severity:
         required: true
 
-  Regulation:
-    description: >-
-      A norm or directive (SIA, VKF, IFC, …) that requirements cite and that projects
-      can select in the Goals step. Inventory annexes under regulations/ keep
-      extra nested keys the editor does not reshape.
-    slots:
-      - id
-      - code
-      - status
-      - name
-      - jurisdiction
-      - edition
-      - valid_from
-      - valid_until
-    attributes:
-      publisher:
-        range: string
-      access:
-        range: string
-        description: free or licensed
-      url:
-        range: string
-      superseded_by:
-        range: string
-      default_for:
-        range: string
-
-  NumericRange:
-    description: Closed interval; give min, max or both.
-    attributes:
-      min:
-        range: float
-      max:
-        range: float
-
   DerivedValue:
     description: >-
-      How a derived condition value is computed from the model. The first
-      entry defines building_height_category from spaces-gross-volume.Height.
+      How a derived condition value is computed from the model via a FEEL
+      expression (or legacy thresholds for building_height_category). Each
+      ``name`` becomes an RDF fact on solution records and may key rule cases.
     attributes:
       id:
         identifier: true
@@ -3153,14 +3359,30 @@ classes:
       name:
         range: string
         required: true
+        description: >-
+          Derived fact name (``^[a-z][a-z0-9_]*$``), e.g. building_height_category.
+      feel:
+        range: string
+        description: >-
+          FEEL subset expression returning the derived value (preferred).
+          Example: if Height <= 11 then "low" else if Height <= 30 then "medium"
+          else "high_rise".
+      inputs:
+        range: Any
+        description: >-
+          Map of FEEL variable name → attribute key from record/building values
+          (e.g. GrossVolumeHeight: Height). Omit to use attribute keys as-is
+          plus Height from the building envelope lookup.
       source_attribute:
         range: string
-        required: true
-        description: Attribute that supplies the input (e.g. spaces-gross-volume.Height).
+        description: >-
+          Legacy single input attribute (e.g. spaces-gross-volume.Height).
+          Ignored when ``feel`` is set; unused by the check engine today.
       thresholds:
         range: Any
         description: >-
-          Named thresholds, e.g. {low: 11, medium: 30} with high_rise above medium.
+          Legacy banding for building_height_category only when ``feel`` is
+          absent, e.g. {low: 11, medium: 30} with high_rise above medium.
 
   SolutionParameter:
     description: >-
@@ -3293,6 +3515,12 @@ classes:
       - room_relationships
       - exclusive
       - excludes
+      # optional saved graph arrangement
+      - layout
+      # legacy input
+      - unit_type
+      - required_room_types
+      - unit_variants
     slot_usage:
       project_goal_levels:
         required: false
@@ -3303,6 +3531,50 @@ classes:
           Container room type to which this option adds room types. Omit when
           the added room types belong directly to the building. On a unit
           scenario, omitting it means the unit type being answered.
+      layout:
+        required: false
+        description: >-
+          Saved node positions and groups for this option's room graph.
+          Omit to keep automatic layout.
+
+  # saved arrangement of a scenario option graph.
+  ScenarioLayout:
+    description: >-
+      Optional layout hints for one option's room graph. nodes maps a room
+      type id to a canvas position; groups name sets of room types drawn
+      together. Omit the whole block to leave layout automatic.
+    attributes:
+      nodes:
+        range: ScenarioLayoutNode
+        inlined: true
+        description: Room type id to {x, y} in graph coordinates.
+      groups:
+        range: ScenarioLayoutGroup
+        multivalued: true
+        inlined_as_list: true
+
+  ScenarioLayoutNode:
+    description: One saved node position.
+    attributes:
+      x:
+        range: float
+        required: true
+      y:
+        range: float
+        required: true
+
+  ScenarioLayoutGroup:
+    description: Named set of room types drawn as one group.
+    attributes:
+      id:
+        identifier: true
+        required: true
+      label:
+        range: string
+      nodes:
+        range: RoomType
+        multivalued: true
+        inlined: false
 
   UsageScenario:
     description: >-
@@ -3331,10 +3603,12 @@ classes:
       - status
       - jurisdiction
       - allows_multiple
+      - brief_chapter
       - options
     slot_usage:
+      # Optional: older catalogs have none.
       scope:
-        required: true
+        required: false
     rules:
       - description: use is an alias of uses; set only one of them.
         preconditions:
@@ -3370,13 +3644,16 @@ classes:
       - uri
       - jurisdiction
     slot_usage:
+      # Optional: older catalogs have none.
       use_kind:
-        required: true
+        required: false
 
   ReferenceQuantity:
     description: >-
       Bezugsgrösse of a use, such as the number of workstations or beds.
-      The project records the value. Omit unit for a count.
+      Catalog metadata only (name/unit). The project number lives on
+      Requirement spatial targets (and legacy programme_overrides.uses[use_id].count). Omit unit
+      for a count.
     slots:
       - id
       - code
@@ -3409,9 +3686,6 @@ classes:
     description: >-
       Legacy. Default value a project goal level sets for one target attribute
       of an element (requirement_kind performance). Superseded by Requirement.
-      element + name (+ pset) identify the attribute like on AttributePreset.
-      value is optional: when omitted, the level activates the target and the
-      project sets the value.
     slots:
       - element
       - name
@@ -3452,6 +3726,7 @@ classes:
       - group
       - uses
       - is_boundary_condition
+      - brief_chapter
       - allows_multiple
       - levels
       - quantities
@@ -3468,9 +3743,9 @@ classes:
 
   ProjectGoalLevel:
     description: >-
-      Ausprägung (ordered level) of a project goal. sort_order orders the scale
-      and is used to copy lower-level workflows onto higher levels. activated_workflows
-      is the complete Goal × Level → Workflow set for this level. On a
+      Ausprägung (ordered level) of a project goal. sort_order orders the scale.
+      activated_workflows is the Goal × Level → Workflow set for this level
+      only; lower levels are not copied onto higher ones. On a
       boundary-condition goal, activated_room_types is the complete set of
       container room types the level activates; activated_workflows may then
       be empty. exclusive marks a level (e.g. "Keine") that cannot be chosen
@@ -3493,6 +3768,9 @@ classes:
       - performance_targets
       - comment
       - jurisdiction
+      # legacy input
+      - activated_options
+      - unit_variants
     slot_usage:
       exclusive:
         description: >-
@@ -3509,6 +3787,8 @@ classes:
     description: >-
       A BIM use case (Anwendungsfall). service_kind marks it as a Grundleistung
       (basic) or a besondere Leistung (special) when that distinction is known.
+      Optional picture_link (preview under media/images/) and attachment_link
+      (download under media/attachments/) document the use case.
     slots:
       - id
       - code
@@ -3519,6 +3799,7 @@ classes:
       - service_kind
       - parent_workflow
       - picture_link
+      - attachment_link
       - status
       - jurisdiction
       - needed_in_domain
@@ -3711,3 +3992,47 @@ classes:
       needed_in_phases:
         required: true
         minimum_cardinality: 1
+
+  # legacy input. Unit types are now container room types; a variant is
+  # a container room type that extends its unit type.
+  UnitType:
+    description: >-
+      Legacy. Container with its own gross area and volume that holds rooms,
+      e.g. a Wohnung. Read from older catalogs only. Minimum sizes are
+      Requirement records, not fields here.
+    slots:
+      - id
+      - code
+      - sort_order
+      - name
+      - definition
+      - use
+      - parent_unit_type
+      - required_room_types
+      - attribute_presets
+      - status
+      - variants
+    slot_usage:
+      use:
+        required: true
+
+  UnitVariant:
+    description: Legacy. Standard variant of a unit type (e.g. Wohnung 3.5 Zi).
+    slots:
+      - id
+      - code
+      - sort_order
+      - name
+      - definition
+      - unit_rooms
+
+  UnitRoom:
+    description: Legacy. One room type of a unit variant and how many of it one unit has.
+    slots:
+      - room_type
+      - count
+    slot_usage:
+      room_type:
+        required: true
+      count:
+        required: true

@@ -5,7 +5,7 @@ description: >-
   Authoring layer for what is designed or what exists. Every record is a
   decision made against the Elementplan requirements: a space instantiates a
   room type and configuration, a value fills an element attribute, a room
-  fulfils a programme item. Only decisions are stored. Equipment positions,
+  fulfils a programme item or requirement. Only decisions are stored. Equipment positions,
   walls, ducts and fire dampers are derived by generators; a hand change to
   a derived item is an explicit Override.
 
@@ -177,6 +177,15 @@ classes:
         range: ProgrammeItem
         multivalued: true
         inlined_as_list: true
+      # solution-specific room types.
+      room_types:
+        range: RoomType
+        multivalued: true
+        inlined_as_list: true
+        description: >-
+          Optional solution-specific room/unit types under solutions/<slug>/room_types/,
+          overriding requirements/functional/room_types/ for this solution (or
+          SolutionRoomType records with id roombook-type/<slug>).
       projects:
         range: Project
         multivalued: true
@@ -521,12 +530,30 @@ classes:
 
   CheckConfig:
     description: >-
-      Optional solutions/<slug>/check.yaml (or site/check.yaml). Pins the date
-      the project is checked against for edition validity; default is today.
+      Optional solutions/<slug>/check.yaml. Pins the edition-validity date and,
+      after the Check step (#137), stores the report (checker/rule versions,
+      groups and findings). Legacy files may only have check_date.
     attributes:
       check_date:
         range: date
         description: Date used when matching valid_from / valid_until on catalog records.
+      # report the Check step stores.
+      checker_version:
+        range: string
+        description: Version of the shared solution checker that produced the report.
+      checked_at:
+        range: string
+        description: UTC timestamp when the Check step last stored this report.
+      groups:
+        range: string
+        multivalued: true
+        description: >-
+          Report sections (one per check group). Stored as structured YAML maps
+          in the file; LinkML keeps a light slot so older tooling still loads.
+      findings:
+        range: string
+        multivalued: true
+        description: Flat list of raw findings from the checker (structured in YAML).
 
   SpatialContext:
     is_a: Record
@@ -637,9 +664,13 @@ classes:
         range: RoomTypeConfiguration
         inlined: false
       fulfils:
-        range: ProgrammeItem
+        range: Any
+        any_of:
+          - range: ProgrammeItem
+          - range: Requirement
         multivalued: true
         inlined: false
+        description: Programme items or programme Requirement records this unit meets.
       parent_building:
         range: SpatialContext
         inlined: false
@@ -661,6 +692,36 @@ classes:
         ifabsent: string(axis)
         description: Default for this unit when an outline entry omits outline_kind.
 
+  # solution-specific roombook type under solutions/<slug>/room_types/.
+  SolutionRoomType:
+    is_a: Record
+    description: >-
+      Reusable roombook type authored for one solution (id roombook-type/<slug>,
+      file solutions/<slug>/room_types/<slug>.yaml). Specializes a catalog
+      RoomType via based_on and provides default attribute values inherited by
+      spaces that reference it through Space.solution_type.
+    attributes:
+      code:
+        description: Short type code shown in schedules and legends.
+      name:
+        range: LocalizedText
+        inlined: true
+      description:
+        range: LocalizedText
+        inlined: true
+      based_on:
+        range: RoomType
+        inlined: false
+        description: Requirements catalog RoomType this solution type specializes.
+      configuration:
+        range: RoomTypeConfiguration
+        inlined: false
+      attribute_presets:
+        range: Any
+        multivalued: true
+      status:
+        description: Lifecycle status of the roombook type (e.g. active).
+
   Space:
     is_a: Record
     description: >-
@@ -673,14 +734,26 @@ classes:
         range: RoomType
         inlined: false
         description: Required when origin is requirement or authored; may wait for review on scans and imports.
+      # solution-level roombook type specializing room_type for this solution.
+      solution_type:
+        range: SolutionRoomType
+        inlined: false
+        description: >-
+          Optional solution-specific roombook type under
+          solutions/<slug>/room_types/ (id roombook-type/<slug>).
       configuration:
         range: RoomTypeConfiguration
         inlined: false
       fulfils:
-        range: ProgrammeItem
+        range: Any
+        any_of:
+          - range: ProgrammeItem
+          - range: Requirement
         multivalued: true
         inlined: false
-        description: Programme items this space meets. A list, because an entry may merge items.
+        description: >-
+          Programme items or programme Requirement records this space meets.
+          A list, because an entry may merge items.
       parent_level:
         range: SpatialContext
         inlined: false
@@ -705,6 +778,16 @@ classes:
           dimensions:
             - minimum_cardinality: 3
             - exact_cardinality: 2
+      # interior voids preserved from IFC 2D footprint extraction.
+      holes:
+        description: Interior void polygons in the level frame, metres, clockwise, not closed.
+        range: float
+        array:
+          exact_number_dimensions: 3
+          dimensions:
+            - minimum_cardinality: 0
+            - minimum_cardinality: 3
+            - exact_cardinality: 2
       outline_kind:
         range: OutlineKindEnum
         ifabsent: string(axis)
@@ -721,29 +804,44 @@ classes:
   OpeningInstance:
     is_a: Record
     description: >-
-      A door, window or passage. Hosted on one edge of a space and connecting
-      it to another space or to the exterior. Authored, surveyed or imported
-      the same way.
+      A door, window or passage. Authored openings anchor to a host space edge
+      (host, edge, offset); IFC-imported openings carry parent_level and a 2D
+      centreline (line) plus optional host/edge/offset when matched within wall
+      tolerance.
     attributes:
       opening_kind:
         range: OpeningKindEnum
         required: true
+      # level context for IFC-imported / roombook openings.
+      parent_level:
+        range: SpatialContext
+        inlined: false
+        description: Level context in which line is expressed.
+      # 2D centreline segment extracted from IFC openings.
+      line:
+        description: 2D opening centreline segment in the level frame, metres ([[x1, y1], [x2, y2]]).
+        range: float
+        array:
+          exact_number_dimensions: 2
+          dimensions:
+            - exact_cardinality: 2
+            - exact_cardinality: 2
       function:
         range: OpeningFunctionEnum
       component:
         range: Component
         inlined: false
+      # host, edge and offset are optional: IFC imports may only have line.
       host:
         range: Space
         inlined: false
-        required: true
+        description: Host space; required for authored openings, optional on IFC imports without an adjacent space.
       edge:
         range: integer
-        required: true
         minimum_value: 0
+        description: Host outline edge index; required for authored openings.
       offset:
         range: float
-        required: true
         description: Distance from the start of the edge to the near side of the opening, metres.
       connects_to:
         range: Space
