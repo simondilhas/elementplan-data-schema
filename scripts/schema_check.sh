@@ -1757,6 +1757,20 @@ if (Path("examples/solutions/site/solution.yaml")).exists():
 print("Schema contract OK: envelope context kind and slots")
 print("Schema contract OK: solution box, bubbles, multi-solution layout")
 
+opening = solution["classes"]["OpeningInstance"]["attributes"]
+for slot_name in ("host", "edge", "offset"):
+    if opening[slot_name].get("required"):
+        raise SystemExit(f"OpeningInstance.{slot_name} must stay optional; IFC imports may only have line.")
+for slot_name in ("line", "parent_level"):
+    if slot_name not in opening:
+        raise SystemExit(f"OpeningInstance is missing {slot_name}.")
+selection = solution["classes"]["Selection"]["attributes"]
+for slot_name in ("goal_levels", "options", "sizes", "counts", "solution_options", "open_dimensions", "unit_type_answers"):
+    if slot_name not in selection:
+        raise SystemExit(f"Selection is missing {slot_name}; Elementplan writes it to selection.yaml.")
+
+print("Schema contract OK: IFC-imported openings and selection.yaml keys")
+
 # Jurisdiction validation: uppercase rejected; overlapping room-type configs rejected.
 import re
 from datetime import date
@@ -1843,6 +1857,16 @@ for class_name in (
 for class_name in ("Rule", "RuleCondition", "RuleCase", "RuleSource"):
     if class_name in elementplan["classes"]:
         raise SystemExit(f"{class_name} was replaced by Requirement; remove it.")
+# Projects still hold rules/*.yaml in the old shape; Elementplan reads them as Requirement.
+for class_name, legacy in (
+    ("Requirement", ("definition", "rule_kind", "applies_to", "applies_to_elements", "rule_source")),
+    ("RequirementSource", ("norm",)),
+    ("RequirementCase", ("requires",)),
+):
+    attrs = elementplan["classes"][class_name]["attributes"]
+    for name in legacy:
+        if name not in attrs or not attrs[name].get("deprecated"):
+            raise SystemExit(f"{class_name}.{name} must stay as deprecated legacy input.")
 for enum_name in (
     "RequirementKindEnum", "RequirementSeverityEnum", "RequirementStatusEnum",
     "RequirementSourceKindEnum", "BuildingHeightCategoryEnum",

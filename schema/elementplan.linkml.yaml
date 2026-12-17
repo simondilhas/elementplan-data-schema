@@ -2957,6 +2957,10 @@ classes:
         range: date
       note:
         range: string
+      norm:
+        range: string
+        deprecated: Use regulation or source_document instead.
+        description: Legacy rules/*.yaml norm title; read as source_document.
 
   RequirementCondition:
     description: >-
@@ -3278,6 +3282,12 @@ classes:
         range: RequirementTarget
         inlined: true
         required: true
+      requires:
+        range: Any
+        deprecated: Use target instead.
+        description: >-
+          Legacy rules/*.yaml case result as {AttributeName: value}; read as a
+          target with target_operator equals.
 
   Requirement:
     class_uri: pbs:Requirement
@@ -3341,6 +3351,29 @@ classes:
       milestone:
         range: string
         description: Milestone id by which a deliverable or schedule proof must exist.
+      definition:
+        range: LocalizedText
+        inlined: true
+        deprecated: Use description instead.
+        description: Legacy rules/*.yaml text; read as description.
+      rule_kind:
+        range: string
+        deprecated: Use requirement_kind instead.
+        description: Legacy rules/*.yaml kind (model or process); process reads as deliverable.
+      applies_to:
+        range: Any
+        deprecated: Use subject.elements instead.
+        description: Legacy rules/*.yaml element id or list of element ids.
+      applies_to_elements:
+        range: string
+        multivalued: true
+        deprecated: Use subject.elements instead.
+        description: Legacy list of element ids; read as subject.elements.
+      rule_source:
+        range: RequirementSource
+        inlined: true
+        deprecated: Use source instead.
+        description: Legacy reference-catalog name of source.
     slot_usage:
       requirement_kind:
         required: true
